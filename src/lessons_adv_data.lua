@@ -1,0 +1,73 @@
+-- src/lessons_adv_data.lua (tools/adv_select.py 가 만듦. 직접 고치지 마세요)
+-- 심화 배우기 스테이지: 자기대국 기록(selfplay/run1)에서 뽑은 실제 국면. board = 보드 표기법, sol = 정답 예시
+return {
+  { id = "a_finish", name = "실전 마무리", desc = "실제 대국에서 나온 판.\n이길 수 있는 단 한 수를 찾아요.", kind = "win", puzzles = {
+    { kind = "win", sub = "place", n = 4, board = "1bDEF 2AbCdE 3ACde 4ABdE 5acDe 6De 0ABDEF p1-0", sol = { "0c", "0c-2<1", "4c-5<1", "1c-6>1" } },
+    { kind = "win", sub = "place", n = 2, board = "1abcEF 2bCEf 3AbCef 4ABcdEF 5aCDf 6AbcDe 0ABDEF p0-5", sol = { "0c", "0c-4>3" } },
+    { kind = "win", sub = "rot", n = 1, board = "1def 2abcd 3CD 4ABF 5DE 6d 0abEF p3-2", sol = { "2f-0>1" } },
+    { kind = "win", sub = "rot", n = 1, board = "1acEF 2C 3CEF 4BcDef 5Bef 6abDF 0ABCF p2-3", sol = { "0d-4<1" } },
+    { kind = "win", sub = "rot", n = 1, board = "1Ace 2bDEF 3ABCD 4aBce 5Bdf 6bcdF 0aCDeF p1-4", sol = { "6a-5<2" } },
+  } },
+  { id = "a_place", name = "놓아서 막기", desc = "말을 어디에 놓아야\n상대의 승리를 막을까요?", kind = "block", puzzles = {
+    { kind = "block", sub = "place", n = 4, board = "1abcd 2abdE 3ADEF 4D 5A 6bE 0D p2-6", sol = { "0f-1>1", "2f-1>1", "2f-1>2", "2f-1>3" } },
+    { kind = "block", sub = "place", n = 4, board = "1acDEf 2AbcDEF 3ABcDF 4abc 5aBCdef 6abDeF 0AbCDef p0-3", sol = { "3e-4<1", "4f-4<2", "4f-4<1", "4e-4<2" } },
+    { kind = "block", sub = "place", n = 3, board = "1ABDe 2ABEF 3ABcEF 4abcDef 5abcdEf 6def 0acDef p1-3", sol = { "6c-0>2", "6a-0>2", "1c-0>2" } },
+    { kind = "block", sub = "place", n = 2, board = "1abcf 2cEF 3ABcD 4bCF 5abEF 6Abcef 0bcDf p6-4", sol = { "1d-3>3", "1d-3<2" } },
+    { kind = "block", sub = "place", n = 1, board = "1F 2CDeF 3aBD 4aE 5abcde 6Acef 0Bcde p5-4", sol = { "4c-3<1" } },
+    { kind = "block", sub = "place", n = 1, board = "1abcDEf 2ABcdEf 3AbcDF 4abEF 5aBcdE 6bcDeF 0AbCDef p6-2", sol = { "6a-0<2" } },
+  } },
+  { id = "a_rot", name = "돌려서 막기", desc = "놓는 것만으론 못 막는 판.\n원판 돌리기가 답이에요.", kind = "block", puzzles = {
+    { kind = "block", sub = "rot", n = 6, board = "1ABdef 2abcdf 3bCdef 4ABcdEF 5BDf 6ACdF 0abCEF p2-1", sol = { "0d-0<2", "0d-0<1", "5e-0<2", "5c-0<2", "5a-0<2", "1c-0<2" } },
+    { kind = "block", sub = "rot", n = 6, board = "1acdF 2aBCEf 3AbCde 4ABCdef 5AbCDEF 6abCEf 0BcDEF p5-4", sol = { "0a-0<2", "0a-6>1", "0a-6>2", "3f-6>1", "1b-6>1", "2d-6>1" } },
+    { kind = "block", sub = "rot", n = 4, board = "1abef 2cEf 3AbCe 4ABCd 5ACDEF 6cdE 0abDEF p0-4", sol = { "0c-6<1", "6a-6>2", "1d-6>2", "1d-6<1" } },
+    { kind = "block", sub = "rot", n = 4, board = "1CF 2BCDE 3Acdf 4abcef 5aBdf 6BCeF 0BCDef p3-5", sol = { "0a-0>2", "3e-4<2", "2f-0>2", "1d-0>2" } },
+    { kind = "block", sub = "rot", n = 2, board = "1abcDef 2ABcf 3bdF 4ACEf 5AbCDEF 6abCdEf 0abcE p6-2", sol = { "0d-4<2", "3e-4<2" } },
+    { kind = "block", sub = "rot", n = 2, board = "1ABcEF 2BCef 3abCdEF 4aBcDEF 5acdef 6abcDe 0ABdeF p0-4", sol = { "0c-5>1", "0c-6>2" } },
+  } },
+  { id = "a_full", name = "가득 찬 판", desc = "빈 칸이 없는 마지막 싸움.\n돌려서 이기고, 돌려서 막아요.", kind = "mixfull", puzzles = {
+    { kind = "win", sub = "fullrot", n = 1, board = "1aBCdef 2aBcdeF 3aBCdEf 4aBCDEF 5AbcdeF 6ABCdEf 0abcdeF p6-0", sol = { "-3>3" } },
+    { kind = "win", sub = "fullrot", n = 1, board = "1abCDeF 2ABCDef 3abCdef 4aBCdEf 5ABCdeF 6ABcdEF 0aBCdeF p3-6", sol = { "-4<1" } },
+    { kind = "block", sub = "fullrot", n = 6, board = "1ABCDef 2AbcdEf 3AbCdEf 4ABCDef 5aBcDEF 6aBCdeF 0abCDEF p1-6", sol = { "-0>1", "-0<1", "-4>3", "-2>1", "-2>3", "-2<1" } },
+    { kind = "block", sub = "fullrot", n = 6, board = "1ABcdEf 2abcDEF 3ABcdeF 4abcdeF 5ABcdef 6AbCDEF 0AbCDef p3-5", sol = { "-0>1", "-0>2", "-0<2", "-1>1", "-1>2", "-1>3" } },
+    { kind = "block", sub = "fullrot", n = 5, board = "1ABCDeF 2AbCDeF 3aBcDef 4abcdEf 5Abcdef 6ABCdEf 0aBcdef p6-5", sol = { "-0>1", "-0>2", "-0>3", "-2>1", "-2<2" } },
+    { kind = "block", sub = "fullrot", n = 2, board = "1abcdEF 2abCdeF 3aBCDef 4aBcdEF 5ABCdEf 6AbcDEF 0ABCdeF p5-6", sol = { "-0>1", "-0>3" } },
+  } },
+  { id = "a_lock", name = "잠금이 좁히는 길", desc = "돌릴 수 없는 원판 때문에\n쓸 수 있는 수가 줄어든 판이에요.", kind = "lockblock", puzzles = {
+    { kind = "lockblock", sub = "mine", n = 5, board = "1abCDEF 2AbCdEf 3AbCDEF 4aBcDef 5aBcdEf 6ABcDeF 0ABCDeF p2-5", sol = { "-3>3", "-4>1", "-4>2", "-4>3", "-1>2" } },
+    { kind = "lockblock", sub = "mine", n = 5, board = "1BDe 2AEF 3ABCD 4BCe 5abceF 6acdef 0acDF p4-0", sol = { "0e-5>3", "0e-5<1", "4f-1>2", "4f-1>3", "4f-1<2" } },
+    { kind = "lockblock", sub = "mine", n = 4, board = "1abcdeF 2aBCDEf 3AbCDEF 4ABcDEf 5aBcDef 6abCdeF 0aBCDEF p6-4", sol = { "-3>1", "-3>2", "-3>3", "-2>3" } },
+    { kind = "lockblock", sub = "mine", n = 3, board = "1ABCde 2aBDef 3abCdEf 4aBcDef 5CdEf 6ABcd 0adeF p4-0", sol = { "0c-3>1", "0b-3>1", "5a-3>1" } },
+    { kind = "lockblock", sub = "mine", n = 2, board = "1aBCEF 2BCDEf 3AbcDe 4bCdef 5abceF 6BDef 0ABcDf p5-0", sol = { "0e-4>1", "0e-4<1" } },
+    { kind = "lockblock", sub = "mine", n = 1, board = "1ABCDef 2ABcDEF 3ABCdef 4aBCdEf 5aBcdeF 6aBcdeF 0abCDeF p0-3", sol = { "-2<1" } },
+  } },
+  { id = "a_threat", name = "위협 만들기", desc = "막기만 하면 끌려가요.\n안전하게 두면서 승리를 노려요.", kind = "threat", puzzles = {
+    { kind = "threat", sub = "", n = 2, board = "1aBCDeF 2ABCDef 3abCDef 4ABCdeF 5abCDeF 6aBcdef 0aBcdEF p5-1", sol = { "-6>1", "-2>2" } },
+    { kind = "threat", sub = "", n = 2, board = "1aBcdEf 2abcDeF 3aBcDeF 4AbCdEf 5AbCDeF 6AbcDEf 0AbcdEf p1-4", sol = { "-2>1", "-2>3" } },
+    { kind = "threat", sub = "", n = 1, board = "1ABcdeF 2aBCdEf 3AbcDef 4AbCdef 5ABCDeF 6AbcdEF 0aBCDEf p5-2", sol = { "-6>2" } },
+    { kind = "threat", sub = "", n = 3, board = "1AbCdef 2abcDef 3abCDEf 4ABCDEf 5AbCDeF 6ABcdEf 0abcdEF p1-2", sol = { "-0>3", "-0<2", "-3>3" } },
+    { kind = "threat", sub = "", n = 1, board = "1aBCDEf 2AbcDeF 3aBcdEF 4AbcDeF 5AbcDEf 6aBcDEf 0AbcdEf p5-6", sol = { "-4>2" } },
+    { kind = "threat", sub = "", n = 2, board = "1abcDEF 2ABCDEf 3AbcdeF 4abCdeF 5AbcdEF 6AbcDEf 0ABcDef p6-1", sol = { "-0>3", "-2>3" } },
+  } },
+  { id = "a_trap", name = "함정을 피해요", desc = "좋아 보이는 수가\n사실은 지는 수인 판이에요.", kind = "trap", puzzles = {
+    { kind = "trap", sub = "", n = 91, board = "1aBCDEF 2ABCdF 3Bcdef 4abdEf 5Abd 6BcDEf 0ABcef p3-1", sol = { "0d", "0d-0>1", "0d-0>2", "0d-0>3", "0d-0<1", "0d-4>2", "0d-4<1", "0d-5>1" }, bad = "5c-0<2" },
+    { kind = "trap", sub = "", n = 83, board = "1BcdE 2aeF 3aBcdf 4abf 5ABCdE 6bDEF 0ACdef p2-0", sol = { "0b-5>1", "0b-5>2", "0b-5>3", "0b-5<2", "0b-5<1", "3e", "3e-3>3", "3e-4>2" }, bad = "4c-4>1" },
+    { kind = "trap", sub = "", n = 82, board = "1ABCF 2CeF 3aBE 4acDf 5Abcdef 6BEf 0Bcde p4-6", sol = { "0f-0>1", "0f-0>3", "0f-0<2", "0f-2>1", "0f-2>2", "0f-2<2", "0a", "0a-0>1" }, bad = "4e-3<1" },
+    { kind = "trap", sub = "", n = 5, board = "1AbCD 2ABef 3abDeF 4AcdE 5aBDef 6aBceF 0CdE p3-5", sol = { "0a-0<2", "0b-0<2", "5c-0<2", "2d-0>2", "2d-0>3" }, bad = "5c-0>2" },
+    { kind = "trap", sub = "", n = 2, board = "1BCDE 2Ade 3ace 4abcd 5bCdf 6BCDf 0Acdef p0-5", sol = { "0b-3>1", "1a-3>1" }, bad = "1a-3>3" },
+    { kind = "trap", sub = "", n = 1, board = "1AbCDe 2AeF 3aBcdf 4be 5BCe 6ABdF 0aCdf p3-0", sol = { "3e-1<1" }, bad = "5a-1<1" },
+  } },
+  { id = "a_fork", name = "양수겸장 실전", desc = "두 곳을 동시에 노려\n상대가 막을 수 없게 해요.", kind = "exact", puzzles = {
+    { kind = "exact", sub = "", n = 1, board = "1ABcDF 2AbCdF 3Bcdef 4bdE 5aCE 6Abce 0Bf p1-2", sol = { "0e-6<2" } },
+    { kind = "exact", sub = "", n = 1, board = "1ABCef 2cDeF 3aBcDeF 4abCdef 5aBcdeF 6ABCdeF 0abCdef p3-5", sol = { "1d-2<1" } },
+    { kind = "exact", sub = "fullrot", n = 1, board = "1ABcDEf 2ABcdEF 3ABCdEf 4ABcDef 5abCDEf 6abcDef 0AbcDEF p1-5", sol = { "-3>2" } },
+    { kind = "exact", sub = "fullrot", n = 1, board = "1AbcdEf 2aBcDEf 3AbCDeF 4aBCdEF 5aBcdeF 6abcDeF 0AbCDeF p5-2", sol = { "-4>3" } },
+    { kind = "exact", sub = "fullrot", n = 1, board = "1abCDeF 2AbCDef 3abcDEF 4abcDEF 5aBCdEf 6aBcdeF 0aBCdef p3-6", sol = { "-2>2" } },
+    { kind = "exact", sub = "fullrot", n = 1, board = "1ABcDeF 2AbCdEF 3ABCdef 4ABCdef 5AbcDeF 6AbCdEf 0aBcDEF p5-6", sol = { "-4>1" } },
+  } },
+  { id = "a_deep", name = "숨은 한 수", desc = "둘 다 비슷해 보이지만\n한 수만 이기는 판이에요.", kind = "exact", puzzles = {
+    { kind = "exact", sub = "", n = 1, board = "1AEF 2BCd 5ac 6cDe 0AB p0-5", sol = { "0e-2>3" } },
+    { kind = "exact", sub = "", n = 1, board = "1e 2be 3acDF 4abCF 5bdEF 6Adf 0acdef p1-2", sol = { "0b" } },
+    { kind = "exact", sub = "", n = 1, board = "1af 2cef 3abEf 4ACDEF 5AbDeF 6Ef 0bcdE p3-2", sol = { "0f" } },
+    { kind = "exact", sub = "", n = 1, board = "1ABCdEF 2abCdef 3abCdEF 4ABcDef 5AbcDef 6ABCDEf 0ABcdEF p5-0", sol = { "-3>1" } },
+  } },
+}

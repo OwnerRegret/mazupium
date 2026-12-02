@@ -1,0 +1,103 @@
+// 마주피움 웹판 다리: LÖVE(Lua) 와 브라우저(WebSocket·클립보드·입력창) 사이를 이어 줍니다.
+//   Lua → JS : print("\x01NET " + JSON)     (Module.print 가 가로챔)
+//   JS → Lua : 가상 저장 폴더의 net/in_번호.txt 파일에 JSON 을 써 둠 (Lua 가 매 프레임 읽고 지움)
+(function () {
+  var SAVE = '/home/web_user/love/mazupium/net';
+  var seq = 0;
+  var ws = null;
+  var enc = new TextEncoder();
+
+  function ensureDir() {
+    try { Module.FS_createPath('/home/web_user/love/mazupium', 'net', true, true); } catch (e) {}
+  }
+  function toLua(obj) {
+    ensureDir();
+    var name = 'in_' + String(++seq).padStart(8, '0') + '.txt';
+    try { Module.FS_createDataFile(SAVE, name, enc.encode(JSON.stringify(obj)), true, true, true); }
+    catch (e) { console.error('toLua 실패', e); }
+  }
+
+  // ---- 입력 창(iframe): 한글 입력·붙여넣기를 브라우저가 직접 처리하도록. 게임 키 입력과 섞이지 않게 iframe 으로 격리
+  var promptBox = null;
+  function closePrompt() { if (promptBox) { promptBox.remove(); promptBox = null; } window.focus(); }
+  function openPrompt(id, title, value, multi, hint) {
+    closePrompt();
+    var wrap = document.createElement('div');
+    wrap.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10;display:flex;align-items:center;justify-content:center';
+    var f = document.createElement('iframe');
+    f.style.cssText = 'border:0;width:min(560px,94vw);height:' + (multi ? 'min(460px,86vh)' : '200px') + ';border-radius:10px;background:#2b3a2e';
+    var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    f.srcdoc = '<html><body style="margin:0;font-family:sans-serif;background:#2b3a2e;color:#f3f0dc;display:flex;flex-direction:column;height:100vh;box-sizing:border-box;padding:18px">' +
+      '<div style="font-size:18px;margin-bottom:8px">' + esc(title) + '</div>' +
+      (multi ? '<textarea id="t" style="flex:1;font-size:15px;padding:8px;border-radius:6px;border:2px solid #7cb774;background:#14201a;color:#fff" placeholder="' + esc(hint) + '">' + esc(value) + '</textarea>'
+             : '<input id="t" style="font-size:18px;padding:8px;border-radius:6px;border:2px solid #7cb774;background:#14201a;color:#fff" placeholder="' + esc(hint) + '" value="' + esc(value) + '">') +
+      '<div style="margin-top:12px;display:flex;gap:10px;justify-content:flex-end">' +
+      '<button id="c" style="font-size:16px;padding:8px 18px">취소</button><button id="o" style="font-size:16px;padding:8px 22px;background:#5aa05a;color:#fff;border:0;border-radius:4px">확인</button></div>' +
+      '<script>var t=document.getElementById("t");t.focus();t.select&&t.select();' +
+      'function done(v){parent.postMessage({mazu:1,id:' + JSON.stringify(id) + ',text:v},"*")}' +
+      'document.getElementById("o").onclick=function(){done(t.value)};document.getElementById("c").onclick=function(){done(null)};' +
+      't.addEventListener("keydown",function(e){if(e.key==="Escape")done(null);else if(e.key==="Enter"&&(' + (multi ? 'e.ctrlKey||e.metaKey' : 'true') + '))done(t.value)});<\/script></body></html>';
+    wrap.appendChild(f); document.body.appendChild(wrap); promptBox = wrap;
+    setTimeout(function () { try { f.contentWindow.document.getElementById('t').focus(); } catch (e) {} }, 60);
+  }
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (d && d.mazu) { closePrompt(); toLua({ t: 'prompt', id: d.id, text: d.text }); }
+  });
+
+  // ---- 클립보드
+  var lastPaste = 0;
+  function pasteText(t) {
+    if (Date.now() - lastPaste < 400) return;
+    lastPaste = Date.now(); toLua({ t: 'paste', text: t });
+  }
+  document.addEventListener('paste', function (e) {
+    if (promptBox) return;
+    var t = e.clipboardData && e.clipboardData.getData('text');
+    if (t) { e.preventDefault(); pasteText(t); }
+  });
+  window.addEventListener('keydown', function (e) {       // SDL 이 Ctrl+V 의 paste 이벤트를 막는 경우를 대비
+    if (promptBox) return;
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'v' || e.key === 'V') && navigator.clipboard && navigator.clipboard.readText) {
+      navigator.clipboard.readText().then(function (t) { if (t) pasteText(t); }).catch(function () {
+        setTimeout(function () { if (Date.now() - lastPaste > 400) openPrompt('paste', '붙여넣기', '', true, 'Ctrl+V 로 붙여넣고 [확인]'); }, 150);
+      });
+    }
+  }, true);
+  function copyText(t) {
+    function fallback() {
+      var a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0';
+      document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (e) {} a.remove(); window.focus();
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).catch(fallback); else fallback();
+  }
+
+  // ---- WebSocket
+  function connect(url) {
+    try { if (ws) ws.close(); } catch (e) {}
+    try { ws = new WebSocket(url); } catch (e) { toLua({ t: 'ws_err', why: String(e) }); return; }
+    var mine = ws;
+    ws.onopen = function () { toLua({ t: 'ws_open' }); };
+    ws.onmessage = function (e) { try { toLua({ t: 'ws_msg', m: JSON.parse(e.data) }); } catch (x) {} };
+    ws.onclose = function (e) { if (ws === mine) { ws = null; toLua({ t: 'ws_close', code: e.code }); } };
+    ws.onerror = function () { toLua({ t: 'ws_err' }); };
+  }
+
+  window.MazuBridge = {
+    fromLua: function (c) {
+      switch (c.c) {
+        case 'init': toLua({ t: 'config', server: window.MAZUPIUM_SERVER || '', fullscreen: !!(document.fullscreenEnabled) }); break;
+        case 'connect': connect(c.url); break;
+        case 'send': if (ws && ws.readyState === 1) ws.send(JSON.stringify(c.d)); break;
+        case 'close': try { if (ws) ws.close(); } catch (e) {} break;
+        case 'copy': copyText(c.text); break;
+        case 'open': window.open(c.url, '_blank'); break;
+        case 'prompt': openPrompt(c.id, c.title, c.value, c.multi, c.hint); break;
+        case 'fullscreen':
+          var cv = document.getElementById('canvas');
+          if (document.fullscreenElement) document.exitFullscreen(); else if (cv.requestFullscreen) cv.requestFullscreen();
+          break;
+      }
+    },
+  };
+})();

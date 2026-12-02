@@ -1,0 +1,16 @@
+# 작업 사본·배포물·임시 (git 기록이 대신함)
+backups/
+dist/
+release/
+_to_delete/
+selfplay/
+
+# 내려받은 도구·캐시
+tools/love-11.5-win64/
+tools/android_cache/
+tools/web_cache/
+node_modules/
+
+# 파이썬 등
+__pycache__/
+*.pyc

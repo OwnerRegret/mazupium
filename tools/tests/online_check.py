@@ -1,0 +1,86 @@
+# 불러오기·이름 바꾸기·글 입력 칸 시험.  python tools/tests/import_check.py   (LÖVE 없이 스텁으로)
+from harness import L, run_lua
+run_lua(r'''
+local stub
+stub = setmetatable({}, { __index = function(t, k) return stub end, __call = function() return stub end, __len = function() return 0 end,
+    __concat = function(a, b) return "" end, __lt = function() return false end, __le = function() return false end })
+local function fakeFont() return { getWidth = function(_, s) local n = 0 for _ in tostring(s):gmatch("[%z\1-\127\194-\244][\128-\191]*") do n = n + 1 end return n * 10 end,
+    getHeight = function() return 20 end, getAscent = function() return 16 end, getLineHeight = function() return 1 end } end
+local clip = ""
+local down = {}
+love = { timer = { getTime = os.clock, getDelta = function() return 0.016 end },
+    graphics = setmetatable({ getDimensions = function() return 1280, 720 end, getDPIScale = function() return 1 end,
+        newFont = function() return fakeFont() end, getWidth = function() return 1280 end, getHeight = function() return 720 end,
+        getScissor = function() return nil end }, { __index = function() return function() return stub end end }),
+    mouse = { isDown = function() return false end, getPosition = function() return 0, 0 end },
+    keyboard = { isDown = function(...) for _, k in ipairs({ ... }) do if down[k] then return true end end return false end, setKeyRepeat = function() end },
+    system = { getClipboardText = function() return clip end, setClipboardText = function(t) clip = t end },
+    filesystem = setmetatable({}, { __index = function() return function() return nil end end }),
+    event = {}, math = { random = math.random } }
+package.loaded["src.fonts"] = { get = function() return fakeFont() end, getArt = function() return fakeFont() end,
+    print = function() end, printAligned = function() end, printCentered = function() end, printOutlined = function() end }
+package.loaded["src.assets"] = { img = function() return nil end, tiled = function() return nil end, reload = function() end }
+package.loaded["src.renderer"] = { new = function() return setmetatable({ view = {}, update = function() end, draw = function() end, setView = function() end }, { __index = function() return function() end end }) end }
+package.loaded["src.pixel"] = { PX = 4, w = 300, h = 200, update = function() end, art = function() return {} end, setScale = function() end, begin = function() end, finish = function() end }
+package.loaded["src.records"] = nil
+local Records = require("src.records")
+local Flowers = require("src.flowers"); Flowers.draw = function() end
+local fails = 0
+local function check(name, cond, extra) if not cond then fails = fails + 1; print("실패:", name, extra or "") end end
+
+
+Net = require("src.net"); Net.web = true
+local sent = {}
+function Net.cmd(t) sent[#sent+1] = t end
+Net.send = function(t) sent[#sent+1] = { c = "send", d = t } end
+local function lastSend(tt) for i = #sent, 1, -1 do if sent[i].d and sent[i].d.t == tt then return sent[i].d end end end
+local Game = require("src.game")
+local geo2 = geo
+local g = Game.new(geo2)
+local AIPlayer = require("src.aiplayer")
+local ap = AIPlayer.new(g, geo2)
+local Online = require("src.online")
+local went = {}
+local on = Online.new({ geo = geo2, game = g, aiplayer = ap, actions = { back = function() went.back = true end, play = function() went.play = true end,
+    lobby = function() went.lobby = true end, disconnected = function() went.disc = true end } })
+check("웹이 아니면 열기 막힘", (function() Net.web = false; local r = on:open(); Net.web = true; return r == false end)())
+check("웹이면 열림", on:open() == true)
+on:build(1280, 720); on:draw(1280, 720, 0, 0)
+-- 방 정보 도착 (나=m1 방장, 상대=m2)
+local function room(playing)
+  return { t = "room", you = "m1", room = { code = "AB12", host = "m1", playing = playing or false,
+    members = { { id = "m1", name = "나", flower = 1 }, { id = "m2", name = "친구", flower = 2 } },
+    seats = { red = { k = "p", id = "m1" }, blue = { k = "p", id = "m2" } },
+    flowers = { red = 1, blue = 2 }, settings = { first = "red", pings = true, start = "" } } }
+end
+Net.dispatch(room())
+check("로비", on.stage == "lobby" and on.room.code == "AB12")
+on:build(1280, 720); on:draw(1280, 720, 0, 0)
+check("로비 단추 있음", #on.buttons > 5, #on.buttons)
+Net.dispatch({ t = "start", flowers = { red = 1, blue = 2 }, first = "red" })
+check("대전 시작", went.play and g.online and g.online.drivers.red == nil and g.online.drivers.blue == "remote", tostring(g.online and g.online.drivers.blue))
+check("선공 red", g.currentPlayer == "red", g.currentPlayer)
+-- 상대(red=m2) 쪽에서 온 수를 내가(blue=m1) 받는 흐름
+went = {}
+local function seatsRoom(you)
+  local r = room(); r.you = you; return r
+end
+Net.dispatch({ t = "ended", reason = "end" })
+on:detach()
+local r2 = room(); r2.you = "m1"; r2.room.seats = { red = { k = "p", id = "m2" }, blue = { k = "p", id = "m1" } }; r2.room.host = "m2"
+Net.dispatch(r2)
+Net.dispatch({ t = "start", flowers = { red = 2, blue = 1 }, first = "red" })
+check("blue 로 시작", g.online and g.online.drivers.red == "remote" and g.online.drivers.blue == nil)
+local pos = N:play("")
+local ms = I.moves(ctx, pos.b, pos.p, pos.mine, pos.theirs)
+local text = N:format(ms[3])
+sent = {}
+Net.dispatch({ t = "move", by = "m2", side = "red", n = 1, mv = text })
+check("큐에 쌓임", #g.online.queue == 1)
+g.introT = 1
+for i = 1, 600 do ap:update(0.05); g:update(0.05, 0, 0, { w=1280, h=720, cx=640, cy=360, R=100, PX=4 }) if g.currentPlayer == "blue" and #g.online.queue == 0 and not ap.phase then break end end
+check("상대 수 반영(턴 넘어감)", g.currentPlayer == "blue", g.currentPlayer .. " turn=" .. tostring(g.turnCount))
+check("받은 수는 되돌려 보내지 않음", lastSend("move") == nil)
+
+print(fails == 0 and '온라인 시험: 모두 통과' or ('실패 '..fails))
+''')

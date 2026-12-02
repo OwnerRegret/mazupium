@@ -1,0 +1,189 @@
+{
+  "bloom": {
+    "absorbTime": 0.4,
+    "growTime": 0.6,
+    "mul": 0.55,
+    "petals": 22,
+    "pixelMul": "auto",
+    "radius": 1.75,
+    "sparkles": 10
+  },
+  "board": {
+    "bottomMargin": 24,
+    "discR": 26,
+    "hoverDash": [1, 0.98, 0.82],
+    "lightAlpha": 0.55,
+    "lightBeam": true,
+    "lightCount": 3,
+    "lockHover": [0.92, 0.25, 0.25],
+    "radiusDivisor": 5.45,
+    "shadowAlpha": 0.3,
+    "sprouts": 16,
+    "topMargin": 24
+  },
+  "confirmBtn": {
+    "gap": 12,
+    "h": 76,
+    "resetH": 44,
+    "resetW": 160,
+    "scale": 3,
+    "w": 220,
+    "x": 2.25
+  },
+  "discRotate": {
+    "time": 0.3
+  },
+  "flowerName": {
+    "backAlpha": 0.95,
+    "backDim": 0.45,
+    "backDrop": 12,
+    "backGap": 1,
+    "backScale": 1,
+    "bottomMargin": 2,
+    "duration": 0.7,
+    "orbitH": 18,
+    "rightMargin": 8,
+    "scale": 2,
+    "swing": 8
+  },
+  "garden": {
+    "arcRx": 0.56,
+    "arcRy": 48,
+    "arcSpread": 88,
+    "askScale": 4,
+    "basketLift": 25,
+    "basketSide": 8,
+    "basketStem": 15,
+    "basketTilt": 0.5,
+    "butterflies": 6,
+    "dropMargin": 14,
+    "flowerOffset": {
+      "01_salgu": [-15, 10],
+      "02_gaenari": [-10, 10],
+      "03_halmi": [0, 8],
+      "04_cheoljjuk": [0, 2],
+      "05_neungso": [2, 3],
+      "06_geumnang": [5, 0],
+      "07_mulmang": [4.8, 4.8],
+      "08_dalgaebi": [10, 10],
+      "09_yongdam": [10, 10],
+      "10_baekmok": [10, 10],
+      "11_heukjang": [10, 15],
+      "12_clover": [20, 10]
+    },
+    "hintFromBottom": 6,
+    "hintScale": 3,
+    "nameOffset": {
+      "01_salgu": [60, -10],
+      "02_gaenari": [-110, -120],
+      "03_halmi": [0, 0],
+      "04_cheoljjuk": [0, 0],
+      "05_neungso": [0, 0],
+      "06_geumnang": [0, 0],
+      "07_mulmang": [0, 0],
+      "08_dalgaebi": [0, 0],
+      "09_yongdam": [0, 0],
+      "10_baekmok": [115, -120],
+      "11_heukjang": [0, 0],
+      "12_clover": [0, 0]
+    },
+    "nameScaleMax": 3,
+    "petalCount": 7,
+    "plantTime": 0.35,
+    "pullSnap": 5,
+    "pullThreshold": 22,
+    "rowY": 0.54,
+    "sideBottom": 18,
+    "sideLabelScale": 3,
+    "sideMargin": 28,
+    "sideNameScale": 5,
+    "sinkDelay": 0.1,
+    "sinkTime": 0.7,
+    "startWait": 1,
+    "stemLong": 18,
+    "stemShort": 8,
+    "stemTilt": 0.6,
+    "swayAngle": 8,
+    "titleScale": 2,
+    "titleY": 14
+  },
+  "intro": {
+    "rise": 0.85,
+    "time": 1.1
+  },
+  "menu": {
+    "buttonSize": 44,
+    "itemGap": 6,
+    "itemH": 40,
+    "marginRight": 18,
+    "rowH": 34,
+    "scale": 2,
+    "tipWidth": 270,
+    "width": 220,
+    "y": 14
+  },
+  "piece": {
+    "dropScale": 1.35,
+    "dropTime": 0.14,
+    "scale": 1,
+    "shadow": 0.28,
+    "style": "petal"
+  },
+  "pin": {
+    "gap": 0.34,
+    "headLift": 12,
+    "homeX": 2.3,
+    "homeY": 0.35,
+    "offsetX": -1,
+    "offsetY": 1,
+    "radius": 0.17,
+    "snapR": 0.5,
+    "textScale": 2
+  },
+  "pixel": {
+    "minScale": 1,
+    "scale": "auto",
+    "uiScale": "auto"
+  },
+  "replay": {
+    "dropTime": 0.2
+  },
+  "scene": {
+    "cloudSpeed": 1.5,
+    "horizon": 0.46,
+    "pollen": 16
+  },
+  "selection": {
+    "alpha": 0.5,
+    "brighten": 0.4,
+    "fadeTime": 0.15,
+    "glow": 0.12,
+    "moveTime": 0.13
+  },
+  "title": {},
+  "titleLayout": {
+    "buttonGap": 14,
+    "buttonH": 56,
+    "buttonScale": 2,
+    "buttonW": 320,
+    "buttonsY": 0.46,
+    "subGap": 120,
+    "subScale": 3,
+    "titleScale": 8,
+    "titleY": 0.16
+  },
+  "turn": {
+    "scale": 2,
+    "x": 6,
+    "y": 3
+  },
+  "victory": {
+    "confetti": true,
+    "delay": 0.35,
+    "lineGap": 24,
+    "lineY": 0.35,
+    "panelW": 750,
+    "sentenceScale": 3,
+    "slideTime": 0.8
+  }
+}
