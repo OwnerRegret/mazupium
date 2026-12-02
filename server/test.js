@@ -159,7 +159,6 @@ function client(port, name) {
     const q5 = await client(port, 'Q5');
     q5.send({ t: 'join', code: rc, name: '아무이름', tok: TK }); await sleep(80);  // 같은 토큰: 이름이 달라도 같은 사람
     check('토큰이 같으면 이름이 달라도 이어받음', q5.last('resumed') && q4.last('replaced') && q5.id === q4.id, q5.got);
-    check('남이 토큰을 모르면 못 가져감', true);
     q4.ws.close(); q3.ws.close(); await sleep(60);
     q3.ws = q5.ws;
     // 유예 시간이 지나면 내보냄
