@@ -1,5 +1,6 @@
 // 서버 시험:  node test.js
 'use strict';
+process.env.GRACE_SECONDS = '2';
 const WebSocket = require('ws');
 const { start, rooms } = require('./server.js');
 let fails = 0;
@@ -95,8 +96,43 @@ function client(port, name) {
   check('다시 앉기', a.room.seats.red.k === 'p' && a.room.seats.blue.k === 'p', a.room.seats);
   a.send({ t: 'start', next: 'blue', n: 5 }); await sleep(60);
   check('시작 기보 뒤 차례', a.last('start').next === 'blue' && a.last('start').n === 5, a.last('start'));
-  b.ws.close(); await sleep(120);
+  b.send({ t: 'leave' }); await sleep(120);
   check('대전자가 나가면 끝', !a.room.playing && a.last('ended').reason === 'left' && a.last('ended').side === 'blue');
+  // ---- 연결이 끊겨도 이어가기
+  {
+    const p = await client(port, 'P'), q = await client(port, 'Q');
+    p.send({ t: 'create', name: '철수' }); await sleep(60);
+    const rc = p.room.code;
+    q.send({ t: 'join', code: rc, name: '영희' }); await sleep(60);
+    p.send({ t: 'seat', side: 'red' }); q.send({ t: 'seat', side: 'blue' }); await sleep(60);
+    p.send({ t: 'start', next: 'red', n: 1 }); await sleep(60);
+    p.send({ t: 'move', side: 'red', n: 1, mv: '1a-3' }); await sleep(40);
+    q.ws.close(); await sleep(120);
+    check('끊겨도 판이 이어짐', p.room.playing && p.room.members.length === 2 && p.room.members.find(m => m.name === '영희').away === true, p.room);
+    check('자리 유지', p.room.seats.blue && p.room.seats.blue.k === 'p');
+    // 다른 기기(새 연결)에서 같은 이름(대소문자·기기 무관)으로 들어옴
+    const q2 = await client(port, 'Q2');
+    q2.send({ t: 'join', code: rc, name: ' 영희 ' }); await sleep(80);
+    check('같은 이름으로 이어받음', q2.last('resumed') && q2.room && q2.id === p.room.seats.blue.id, q2.room);
+    check('판 상태 전달', q2.room.playing && q2.room.game.moves.length === 1 && q2.room.game.n === 2, q2.room.game);
+    check('away 해제', !p.room.members.find(m => m.name === '영희').away);
+    q2.send({ t: 'move', side: 'blue', n: 2, mv: '2a-3' }); await sleep(50);
+    check('이어받은 뒤에도 수 전달', p.last('move') && p.last('move').n === 2);
+    // 아직 연결된 같은 이름이어도 새 연결이 이어받고, 옛 연결에는 알림
+    const q3 = await client(port, 'Q3');
+    q3.send({ t: 'join', code: rc, name: '영희' }); await sleep(80);
+    check('접속 중이어도 이어받음', q3.last('resumed') && q2.last('replaced'), q3.got);
+    q2.ws.close(); await sleep(60);
+    check('옛 연결이 닫혀도 자리 유지', p.room.seats.blue && !p.room.members.find(m => m.name === '영희').away);
+    q2.ws = q3.ws;
+    // 유예 시간이 지나면 내보냄
+    q3.ws.close(); await sleep(2600);
+    check('유예 뒤 정리', !p.room.members.some(m => m.name === '영희') && !p.room.playing && p.last('ended').reason === 'left');
+    check('자리 비움', !p.room.seats.blue);
+    p.send({ t: 'leave' }); await sleep(60);
+    for (const cl of [p, q, q2, q3]) cl.ws.close();
+    await sleep(60);
+  }
   // 방장이 나가면 넘김
   a.send({ t: 'leave' }); await sleep(80);
   check('방장 넘김', s.room.host === Math.min(...s.room.members.map(m => m.id)) && s.room.members.length === 2, s.room);
@@ -106,7 +142,7 @@ function client(port, name) {
   const n2 = await client(port, 'N2'); n2.send({ t: 'create', name: '열두글자를넘기는아주긴이름입니다' }); await sleep(60);
   check('이름 길이 제한', Array.from(n2.room.members[0].name).length === 12);
   for (const cl of [s, l, n, n2, a, x]) cl.ws.close();
-  await sleep(150);
+  await sleep(2600);   // 유예 시간(시험에서는 2초)이 지나야 비워짐
   check('빈 방 정리', rooms.size === 0, rooms.size);
   wss.close(); server.close();
   console.log(fails === 0 ? '서버 시험: 모두 통과' : '서버 시험 실패 ' + fails);

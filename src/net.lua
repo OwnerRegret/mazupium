@@ -29,6 +29,9 @@ end
 
 function Net.close() Net.cmd({ c = "close" }); Net.state = "idle" end
 
+-- 브라우저에 작은 기록을 남김 (새로고침해도 유지). 값이 nil 이면 지움
+function Net.store(k, v) Net.cmd({ c = "store", k = k, v = v }) end
+
 function Net.copy(text) Net.cmd({ c = "copy", text = text }) end
 function Net.openURL(url)
     if Net.web then Net.cmd({ c = "open", url = url })
@@ -48,7 +51,7 @@ function Net.on(name, fn) Net.handlers[name] = fn end
 
 local function dispatch(m)
     local t = m.t
-    if t == "config" then Net.server = m.server
+    if t == "config" then Net.server = m.server; Net.saved = m.saved
     elseif t == "ws_open" then Net.state = "open"
     elseif t == "ws_close" then Net.state = "closed"
     elseif t == "ws_err" then if Net.state ~= "open" then Net.state = "error"; Net.errWhy = m.why end

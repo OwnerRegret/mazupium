@@ -82,5 +82,37 @@ for i = 1, 600 do ap:update(0.05); g:update(0.05, 0, 0, { w=1280, h=720, cx=640,
 check("상대 수 반영(턴 넘어감)", g.currentPlayer == "blue", g.currentPlayer .. " turn=" .. tostring(g.turnCount))
 check("받은 수는 되돌려 보내지 않음", lastSend("move") == nil)
 
+-- ---- 연결이 끊겼다 돌아오기
+sent = {}
+Net.state = "open"
+Net.dispatch({ t = "ws_close" })
+check("끊겨도 방을 떠나지 않음", on.room ~= nil and on.rc ~= nil and not went.disc, tostring(on.rc))
+Net.state = "closed"; Net.server = "wss://x"
+on:update(0.5)
+check("다시 연결 시도", (function() for _, c in ipairs(sent) do if c.c == "connect" then return true end end return false end)(), #sent)
+Net.state = "open"
+Net.dispatch({ t = "ws_open" })
+local j = lastSend("join")
+check("같은 이름으로 다시 입장", j and j.code == "AB12" and j.name == "나", j and j.name)
+-- 못 보낸 내 수 보관
+g.online.outbox[3] = { t = "move", side = "blue", n = 3, mv = "x" }
+g.online.lastN = 3
+sent = {}
+Net.dispatch({ t = "resumed" })
+local r3 = room(true); r3.you = "m1"; r3.room.seats = { red = { k = "p", id = "m2" }, blue = { k = "p", id = "m1" } }
+r3.room.game = { next = "blue", n = 3, moves = { { side = "red", n = 1, mv = ms[3] and N:format(ms[3]) or "" } }, flowers = { red = 2, blue = 1 }, first = "red" }
+Net.dispatch(r3)
+check("복귀 뒤 재연결 상태 해제", on.rc == nil)
+check("못 보낸 수를 다시 보냄", lastSend("move") and lastSend("move").n == 3, lastSend("move") and lastSend("move").n)
+-- 끊김 표시
+r3.room.members[2].away = true
+Net.dispatch(r3)
+on:build(1280, 720); on:draw(1280, 720, 0, 0); on:drawOverlay(1280, 720, { R = 100, cx = 0, cy = 0 }, 0, 0)
+-- 다른 기기가 이어받으면 이 화면은 나옴
+Net.dispatch({ t = "replaced" })
+check("이어받히면 방에서 나옴", on.room == nil and went.disc)
+Net.dispatch({ t = "ws_close" })
+check("나온 뒤 끊김은 재연결 안 함", on.rc == nil)
+
 print(fails == 0 and '온라인 시험: 모두 통과' or ('실패 '..fails))
 ''')

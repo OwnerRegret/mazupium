@@ -5,6 +5,7 @@
 --   대전 중에는 game.online 이 켜지고, 상대(또는 방장의 인공지능)의 수는 aiplayer.lua 가 사람처럼 한 수씩 둠
 -- ============================================================================
 local Net      = require("src.net")
+local J        = require("src.netjson")
 local Fonts    = require("src.fonts")
 local Flowers  = require("src.flowers")
 local Records  = require("src.records")
@@ -68,6 +69,14 @@ function Online.new(deps)
         end
         if self.room then self.stage = "lobby" else self.stage = "entry" end
         self.msg = nil
+        if not self.room and not self.hintShown and Net.saved and Net.saved ~= "" then      -- 새로고침·앱 전환 뒤에 이전 화원으로 돌아가기
+            local ok, sv = pcall(J.decode, Net.saved)
+            if ok and type(sv) == "table" and sv.code and (os.time() - (tonumber(sv.t) or 0)) < 3600 then
+                self.code, self.name = tostring(sv.code), tostring(sv.name or self.name)
+                self.msg = "아까 있던 화원 " .. self.code .. " 에 [입장]으로 다시 들어갈 수 있어요 (같은 이름이면 이어서 해요)"
+            end
+            self.hintShown = true
+        end
         return true
     end
 
@@ -85,13 +94,15 @@ function Online.new(deps)
     function self:leave()
         if self.room then Net.send({ t = "leave" }) end
         self.room, self.you, self.stage = nil, nil, "entry"
-        self.pending = nil
+        self.pending, self.rc = nil, nil
+        Net.store("room", nil)
         Net.close()
     end
 
     local function resetWhenDisconnected(text)
         self.room, self.you, self.stage = nil, nil, "entry"
-        self.pending = nil
+        self.pending, self.rc = nil, nil
+        Net.store("room", nil)
         self.msg = text
         if game.online then actions.disconnected() end
     end
@@ -112,7 +123,7 @@ function Online.new(deps)
         if not room or not room.seats.red or not room.seats.blue then return end
         local g = game
         local on = { drivers = {}, levels = {}, personas = {}, names = {}, queue = {}, applying = false, dead = false,
-                     you = self.you, endSent = false }
+                     you = self.you, endSent = false, lastN = (tonumber(msg.n) or 1) - 1, outbox = {} }
         for _, side in ipairs({ "red", "blue" }) do
             local kind, nm, level = seatDriver(side)
             on.drivers[side], on.names[side] = kind, nm
@@ -149,7 +160,10 @@ function Online.new(deps)
         g.flowers.red, g.flowers.blue = fr, fb
         g.onCommit = function(turn)
             if on.applying then return end
-            Net.send({ t = "move", side = turn.player, n = turn.n, mv = N:format(N:turnMove(turn), turn.bloom ~= nil), bd = turn.bloom })
+            local out = { t = "move", side = turn.player, n = turn.n, mv = N:format(N:turnMove(turn), turn.bloom ~= nil), bd = turn.bloom }
+            on.outbox[turn.n] = out                            -- 연결이 끊겨 있으면 못 보냈을 수 있어서, 돌아오면 다시 보냄
+            on.lastN = math.max(on.lastN, turn.n)
+            Net.send(out)
         end
         g.onBloom = function(player, d) if not on.applying then Net.send({ t = "bloom", side = player, d = d }) end end
         self.feed, self.pings, self.emojiOpen, self.pingMode = {}, {}, false, 0
@@ -184,33 +198,82 @@ function Online.new(deps)
     function self:resume()                        -- 로비에서 [관전하기]
         local r = self.room
         if r and r.playing and r.game then
-            self:startGame({ flowers = r.game.flowers, first = "red", moves = r.game.moves })
+            self:startGame({ flowers = r.game.flowers, first = r.game.first or "red", moves = r.game.moves, n = r.game.n })
         end
     end
 
     -- ------------------------------------------------------------------ 서버 소식
+    -- 연결이 끊기면 방을 떠나지 않고 같은 이름으로 다시 들어가 봄 (서버가 자리를 잠시 지켜 줌)
+    local function myName()
+        if self.room then for _, m in ipairs(self.room.members) do if m.id == self.you then return m.name end end end
+        return self.name
+    end
+    local function startReconnect()
+        if self.rc or not self.room then return end
+        self.rc = { elapsed = 0, timer = 0.3, tries = 0, joining = false, code = self.room.code, name = myName() }
+    end
     Net.on("ws_open", function()
+        if self.rc then
+            Net.send({ t = "join", code = self.rc.code, name = self.rc.name })
+            self.rc.joining, self.rc.timer = true, 10
+            return
+        end
         if self.pending then Net.send(self.pending); self.pending = nil end
     end)
     local function failedConnect(why)
-        if self.stage == "connecting" or self.stage == "entry" then
+        if self.stage == "connecting" then
             self.stage = "entry"; self.pending = nil
             self.msg = "서버에 연결하지 못했어요. 잠시 뒤에 다시 시도해 주세요."
         end
     end
     Net.on("ws_err", function() failedConnect() end)
     Net.on("ws_close", function()
-        if self.room then resetWhenDisconnected("서버와 연결이 끊겼어요.") else failedConnect() end
+        if self.rc then self.rc.joining = false
+        elseif self.room then startReconnect()
+        else failedConnect() end
     end)
+    Net.on("replaced", function() resetWhenDisconnected("다른 기기에서 같은 이름으로 들어와서 이 화면은 나왔어요.") end)
+    Net.on("resumed", function() self.justResumed = true end)
+    Net.on("hb", function() end)
+    -- 돌아온 뒤: 못 받은 수를 채우고, 못 보낸 내 수를 다시 보냄
+    local function syncAfterResume(room)
+        local on = game.online
+        local g = room.game
+        if on and not on.ended then
+            if not room.playing or not g then
+                on.ended = true; on.leftPending = true
+                toast("자리를 비운 사이에 대전이 끝났어요")
+            else
+                for _, mv in ipairs(g.moves or {}) do
+                    if mv.n > on.lastN then
+                        local parsed = N:parseMove(mv.mv)
+                        if parsed then on.queue[#on.queue + 1] = { kind = "move", side = mv.side, n = mv.n, mv = parsed, bd = mv.bd } end
+                        on.lastN = mv.n
+                    end
+                end
+                local n = g.n
+                while on.outbox[n] do Net.send(on.outbox[n]); n = n + 1 end
+            end
+        elseif not on and room.playing and g then
+            self:resume()                                      -- 새 기기(또는 새로고침)에서 돌아옴: 진행 중인 판으로 바로
+        end
+    end
     Net.on("room", function(m)
         local firstTime = (self.room == nil)
         self.room, self.you = m.room, m.you
         if self.stage ~= "lobby" and not game.online then self.stage = "lobby" end
         if firstTime then Records.data.settings.onlineName = self.name; Records.save() end
+        if self.justResumed then
+            self.justResumed = false
+            if self.rc then toast("다시 연결됐어요") else toast("같은 이름으로 이어서 들어왔어요") end
+            self.rc = nil
+            syncAfterResume(m.room)
+        end
+        Net.store("room", J.encode({ code = m.room.code, name = myName(), t = os.time() }))
     end)
     Net.on("start", function(m)
         if self.room then self.room.playing = true end
-        self:startGame({ flowers = m.flowers, first = m.first, moves = {} })
+        self:startGame({ flowers = m.flowers, first = m.first, moves = {}, n = m.n })
     end)
     Net.on("ended", function(m)
         local on = game.online
@@ -225,6 +288,7 @@ function Online.new(deps)
     end)
     Net.on("move", function(m)
         local on = game.online
+        if on then on.lastN = math.max(on.lastN or 0, m.n or 0) end
         if not on or m.by == self.you then return end
         local mv = N:parseMove(m.mv)
         if not mv then return end
@@ -244,10 +308,16 @@ function Online.new(deps)
         if not game.online then return end
         self.pings[#self.pings + 1] = { cell = m.cell, k = m.k, t = 0, name = memberName(m.from) }
     end)
-    Net.on("err", function(m) toast(m.msg or "오류가 났어요", true)
+    Net.on("err", function(m)
+        if self.rc then
+            if m.code == "noroom" then resetWhenDisconnected("화원이 사라져서 돌아갈 수 없어요.") end
+            return
+        end
+        toast(m.msg or "오류가 났어요", true)
+        if self.stage == "connecting" then self.stage = "entry"; self.pending = nil; self.msg = nil end
         if m.code == "noroom" then self.stage = "entry"; self.msg = m.msg end
     end)
-    Net.on("kicked", function() resetWhenDisconnected("방장이 내보냈어요.") end)
+    Net.on("kicked", function() resetWhenDisconnected("방장이 내보냈어요."); Net.close() end)
     Net.on("left", function() end)
 
     -- ------------------------------------------------------------------ 입력 창 (브라우저 입력 창이 한글도 받음)
@@ -284,6 +354,22 @@ function Online.new(deps)
         end
         for i = #self.feed, 1, -1 do self.feed[i].t = self.feed[i].t + dt; if self.feed[i].t > 5 then table.remove(self.feed, i) end end
         for i = #self.pings, 1, -1 do self.pings[i].t = self.pings[i].t + dt; if self.pings[i].t > 2.2 then table.remove(self.pings, i) end end
+        if self.rc then
+            local rc = self.rc
+            rc.elapsed, rc.timer = rc.elapsed + dt, rc.timer - dt
+            if rc.elapsed > 600 then
+                resetWhenDisconnected("연결이 오래 끊겨 있어서 화원에서 나왔어요."); Net.close()
+            elseif rc.timer <= 0 then
+                if Net.state == "open" then
+                    if rc.joining then rc.joining = false; rc.timer = 1
+                    else Net.send({ t = "join", code = rc.code, name = rc.name }); rc.joining, rc.timer = true, 10 end
+                elseif Net.state ~= "connecting" then
+                    rc.tries = rc.tries + 1
+                    Net.connect()
+                    rc.timer = math.min(8, 1 + rc.tries * 1.5)
+                else rc.timer = 2 end
+            end
+        end
         local on = game.online
         if on then
             if game.state == "gameover" and not on.endSent then
@@ -476,6 +562,7 @@ function Online.new(deps)
                 local tag = ""
                 if m.id == r.host then tag = tag .. " [방장]" end
                 if m.id == self.you then tag = tag .. " (나)" end
+                if m.away then tag = tag .. " (끊김)" end
                 local seat = (r.seats.red and r.seats.red.k == "p" and r.seats.red.id == m.id and "1") or (r.seats.blue and r.seats.blue.k == "p" and r.seats.blue.id == m.id and "2") or nil
                 Fonts.print(f, m.name .. tag .. (seat and ("   · PLAYER " .. seat) or "   · 관전"), L.x + 64, ry + 12)
             end
@@ -508,7 +595,33 @@ function Online.new(deps)
             Fonts.printAligned(f, "친구에게 코드를 알려 주면 같은 화원에서 대전하거나 관전할 수 있어요", E.x + E.w / 2, E.y + E.h - 120, "center")
         end
         for _, bt in ipairs(self.buttons) do if not bt.flowerId then W.drawButton(bt, mx, my) end end
+        self:drawStatus(w, h)
         self:drawToasts(w, h)
+    end
+
+    -- 위쪽 가운데 안내: 내 연결이 끊겼거나, 자리에 앉은 사람의 연결이 끊겼을 때
+    function self:drawStatus(w, h)
+        local G = love.graphics
+        local f = Fonts.get(1)
+        local lines = {}
+        if self.rc then
+            lines[#lines + 1] = { "연결이 끊겼어요. 다시 연결하는 중… (" .. math.floor(self.rc.elapsed) .. "초)", { 1, 0.8, 0.45, 1 } }
+        elseif self.room then
+            for _, m in ipairs(self.room.members) do
+                if m.away then
+                    local seated = false
+                    for _, side in ipairs({ "red", "blue" }) do local s = self.room.seats[side]; if s and s.k == "p" and s.id == m.id then seated = true end end
+                    if seated then lines[#lines + 1] = { m.name .. "님의 연결이 끊겼어요. 돌아오길 기다리는 중…", { 1, 0.85, 0.55, 1 } } end
+                end
+            end
+        end
+        for i, ln in ipairs(lines) do
+            local tw = f:getWidth(ln[1]) + 36
+            local x, y = math.floor((w - tw) / 2), 8 + (i - 1) * 34
+            G.setColor(0.05, 0.08, 0.06, 0.9); G.rectangle("fill", x, y, tw, 30, 8, 8)
+            G.setColor(ln[2]); G.rectangle("line", x, y, tw, 30, 8, 8)
+            Fonts.print(f, ln[1], x + 18, y + 5)
+        end
     end
 
     function self:drawToasts(w, h)
@@ -620,6 +733,7 @@ function Online.new(deps)
                 Fonts.printAligned(f, p.name .. " · " .. (PING_LABEL[p.k] or ""), sx, sy - L.R * 1.1, "center")
             end
         end
+        self:drawStatus(w, h)
         self:drawToasts(w, h)
     end
 

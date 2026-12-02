@@ -73,12 +73,22 @@
   }
 
   // ---- WebSocket
+  var lastMsgAt = 0;
+  // 폰에서 화면을 껐다 켜면 연결이 조용히 죽어 있을 수 있음: 돌아왔을 때 한 번 찔러 보고, 답이 없으면 닫아서 게임이 다시 연결하게 함
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible' || !ws || ws.readyState !== 1) return;
+    var t0 = Date.now(), mine = ws;
+    try { ws.send(JSON.stringify({ t: 'hb' })); } catch (e) {}
+    setTimeout(function () { if (ws === mine && lastMsgAt < t0) { try { mine.close(); } catch (e) {} } }, 3000);
+  });
+  function store(k, v) { try { if (v == null) localStorage.removeItem('mazupium_' + k); else localStorage.setItem('mazupium_' + k, v); } catch (e) {} }
+  function load(k) { try { return localStorage.getItem('mazupium_' + k) || ''; } catch (e) { return ''; } }
   function connect(url) {
     try { if (ws) ws.close(); } catch (e) {}
     try { ws = new WebSocket(url); } catch (e) { toLua({ t: 'ws_err', why: String(e) }); return; }
     var mine = ws;
     ws.onopen = function () { toLua({ t: 'ws_open' }); };
-    ws.onmessage = function (e) { try { toLua({ t: 'ws_msg', m: JSON.parse(e.data) }); } catch (x) {} };
+    ws.onmessage = function (e) { lastMsgAt = Date.now(); try { toLua({ t: 'ws_msg', m: JSON.parse(e.data) }); } catch (x) {} };
     ws.onclose = function (e) { if (ws === mine) { ws = null; toLua({ t: 'ws_close', code: e.code }); } };
     ws.onerror = function () { toLua({ t: 'ws_err' }); };
   }
@@ -111,11 +121,12 @@
     fit: fit,
     fromLua: function (c) {
       switch (c.c) {
-        case 'init': toLua({ t: 'config', server: window.MAZUPIUM_SERVER || '', fullscreen: !!(document.fullscreenEnabled) });
+        case 'init': toLua({ t: 'config', server: window.MAZUPIUM_SERVER || '', fullscreen: !!(document.fullscreenEnabled), saved: load('room') });
           luaReady = true; fit(); break;
         case 'connect': connect(c.url); break;
         case 'send': if (ws && ws.readyState === 1) ws.send(JSON.stringify(c.d)); break;
         case 'refit': fit(true); break;
+        case 'store': store(c.k, c.v); break;
         case 'close': try { if (ws) ws.close(); } catch (e) {} break;
         case 'copy': copyText(c.text); break;
         case 'open': window.open(c.url, '_blank'); break;

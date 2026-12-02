@@ -16,6 +16,8 @@ const EMOJIS = new Set(['smile', 'heart', 'clap', 'wow', 'sad', 'gg', 'think', '
 const PING_KINDS = new Set(['look', 'here', 'no']);
 const AI_LEVELS = new Set(['novice', 'apprentice', 'decent', 'pro', 'artist', 'elf']);
 const MAX_START = 12000;
+// 연결이 끊겨도 자리를 지켜 주는 시간. 이 안에 같은 이름으로 다시 들어오면 그대로 이어 감 (기기·주소와 상관없음)
+const GRACE_MS = parseInt(process.env.GRACE_SECONDS || '600', 10) * 1000;
 
 const rooms = new Map();
 let nextClientId = 1;
@@ -42,7 +44,7 @@ function newCode() {
 function send(ws, obj) { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); }
 function broadcast(room, obj, exceptId) {
   const s = JSON.stringify(obj);
-  for (const m of room.members.values()) if (m.id !== exceptId && m.ws.readyState === 1) m.ws.send(s);
+  for (const m of room.members.values()) if (m.id !== exceptId && m.ws && m.ws.readyState === 1) m.ws.send(s);
 }
 
 function seatView(s) {
@@ -61,16 +63,16 @@ function flowerOfSeat(room, side) {
 function roomView(room) {
   return {
     code: room.code, host: room.host,
-    members: [...room.members.values()].map(m => ({ id: m.id, name: m.name, flower: m.flower })),
+    members: [...room.members.values()].map(m => ({ id: m.id, name: m.name, flower: m.flower, away: m.ws ? undefined : true })),
     seats: { red: seatView(room.seats.red), blue: seatView(room.seats.blue) },
     flowers: { red: flowerOfSeat(room, 'red'), blue: flowerOfSeat(room, 'blue') },
     settings: room.settings, playing: room.playing,
-    game: room.playing ? { next: room.game.next, n: room.game.n, moves: room.game.moves, flowers: room.game.flowers } : null,
+    game: room.playing ? { next: room.game.next, n: room.game.n, moves: room.game.moves, flowers: room.game.flowers, first: room.game.first } : null,
   };
 }
 function sendRoom(room) {
   const v = roomView(room);
-  for (const m of room.members.values()) send(m.ws, { t: 'room', you: m.id, room: v });
+  for (const m of room.members.values()) if (m.ws) send(m.ws, { t: 'room', you: m.id, room: v });
 }
 
 function freeFlower(room, avoid) {
@@ -93,17 +95,53 @@ function endGame(room, reason, side) {
   sendRoom(room);
 }
 
+// 연결만 끊긴 경우: 자리를 그대로 두고 기다림 (GRACE_MS 안에 같은 이름으로 돌아오면 이어서)
+function dropConnection(c) {
+  const room = c.room;
+  if (!room) return;
+  const m = room.members.get(c.id);
+  c.room = null;
+  if (!m || m.ws !== c.ws) return;               // 이미 다른 연결이 이어받았음
+  m.ws = null;
+  clearTimeout(m.timer);
+  m.timer = setTimeout(() => { m.timer = null; if (!m.ws && room.members.get(m.id) === m) removeMember(room, m.id); }, GRACE_MS);
+  if (m.timer.unref) m.timer.unref();
+  sendRoom(room);
+}
+
 function leaveRoom(c) {
   const room = c.room;
   if (!room) return;
   c.room = null;
+  removeMember(room, c.id);
+}
+
+function removeMember(room, id) {
+  const old = room.members.get(id);
+  if (old) clearTimeout(old.timer);
+  const c = { id };
   const seatedSide = ['red', 'blue'].find(sd => room.seats[sd] && room.seats[sd].k === 'p' && room.seats[sd].id === c.id);
   room.members.delete(c.id);
   removeFromSeats(room, c.id);
   if (room.members.size === 0) { rooms.delete(room.code); return; }
-  if (room.host === c.id) room.host = Math.min(...room.members.keys());
+  if (room.host === c.id) {
+    const live = [...room.members.values()].filter(m => m.ws).map(m => m.id);
+    room.host = Math.min(...(live.length ? live : room.members.keys()));
+  }
   if (room.playing && seatedSide) endGame(room, 'left', seatedSide);
   else sendRoom(room);
+}
+
+function sameName(a, b) { return a.normalize('NFC').toLowerCase() === b.normalize('NFC').toLowerCase(); }
+
+// 같은 이름의 기존 참가자를 이어받음. 돌려주는 값: 이어받았으면 true
+function takeOver(c, room, m) {
+  const oldWs = m.ws;
+  clearTimeout(m.timer); m.timer = null;
+  if (oldWs) { const oc = oldWs._c; if (oc) oc.room = null; send(oldWs, { t: 'replaced' }); try { oldWs.close(); } catch (e) {} }
+  m.ws = c.ws; c.id = m.id; c.room = room; c.name = m.name;
+  send(c.ws, { t: 'resumed' });
+  sendRoom(room);
 }
 
 function joinRoom(c, room, name) {
@@ -131,10 +169,14 @@ const handlers = {
     const code = String(m.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
     const room = rooms.get(code);
     if (!room) return send(c.ws, { t: 'err', msg: '그런 화원이 없어요. 코드를 다시 확인해 주세요.', code: 'noroom' });
+    const nm = cleanName(m.name);
+    const same = [...room.members.values()].find(x => sameName(x.name, nm));
+    if (same) return takeOver(c, room, same);        // 연결이 남아 있어도 같은 이름이면 새 연결이 이어받음 (쓰던 기기에는 '나왔다'고 알림)
     if (room.members.size >= MAX_MEMBERS) return send(c.ws, { t: 'err', msg: '화원이 가득 찼어요.' });
     joinRoom(c, room, m.name);
     sendRoom(room);
   },
+  hb(c) { send(c.ws, { t: 'hb' }); },
   leave(c) { leaveRoom(c); send(c.ws, { t: 'left' }); },
   seat(c, m) {
     const room = c.room; if (!room || room.playing) return;
@@ -194,8 +236,8 @@ const handlers = {
     const room = c.room; if (!room || room.host !== c.id) return;
     const t = room.members.get(Number(m.id));
     if (!t || t.id === c.id) return;
-    send(t.ws, { t: 'kicked' });
-    const tc = t.ws._c; if (tc) leaveRoom(tc);
+    if (t.ws) { send(t.ws, { t: 'kicked' }); const tc = t.ws._c; if (tc) tc.room = null; }
+    removeMember(room, t.id);
   },
   start(c, m) {
     const room = c.room; if (!room || room.playing || room.host !== c.id) return;
@@ -267,10 +309,10 @@ function start(port) {
   const wss = new WebSocketServer({ server, maxPayload: 32 * 1024,
     verifyClient: (info, cb) => { if (originOk(info.origin)) cb(true); else cb(false, 403, 'origin not allowed'); } });
   wss.on('connection', ws => {
-    const c = { id: 0, ws, name: '', room: null, tokens: 30, tAt: Date.now(), alive: true };
+    const c = { id: 0, ws, name: '', room: null, tokens: 30, tAt: Date.now(), alive: true, pongAt: 0 };
     ws._c = c;
     send(ws, { t: 'hello', ver: 1 });
-    ws.on('pong', () => { c.alive = true; });
+    ws.on('pong', () => { c.alive = true; c.pongAt = Date.now(); });
     ws.on('message', data => {
       const now = Date.now();
       c.tokens = Math.min(30, c.tokens + (now - c.tAt) / 1000 * 20); c.tAt = now;
@@ -280,7 +322,7 @@ function start(port) {
       const h = handlers[m.t];
       if (h && Object.prototype.hasOwnProperty.call(handlers, m.t)) { try { h(c, m); } catch (e) { console.error('handler error', m.t, e); } }
     });
-    ws.on('close', () => leaveRoom(c));
+    ws.on('close', () => dropConnection(c));
     ws.on('error', () => {});
   });
   const hb = setInterval(() => {
