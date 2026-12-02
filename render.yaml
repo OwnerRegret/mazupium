@@ -1,0 +1,12 @@
+# Render 무료 웹 서비스 설정 (Blueprint). Render 대시보드: New > Blueprint > 이 저장소 선택
+services:
+  - type: web
+    name: mazupium-server
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: ALLOWED_ORIGINS
+        value: https://ownerregret.github.io
