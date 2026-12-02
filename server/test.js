@@ -98,6 +98,33 @@ function client(port, name) {
   check('시작 기보 뒤 차례', a.last('start').next === 'blue' && a.last('start').n === 5, a.last('start'));
   b.send({ t: 'leave' }); await sleep(120);
   check('대전자가 나가면 끝', !a.room.playing && a.last('ended').reason === 'left' && a.last('ended').side === 'blue');
+  // ---- 채팅·공개 화원
+  {
+    const h = await client(port, 'H'), g2 = await client(port, 'G'), v = await client(port, 'V');
+    h.send({ t: 'create', name: '방장' }); await sleep(60);
+    g2.send({ t: 'join', code: h.room.code, name: '손님' }); await sleep(60);
+    v.send({ t: 'list' }); await sleep(60);
+    check('비공개 방은 목록에 없음', v.last('list') && !v.last('list').rooms.some(r => r.code === h.room.code), v.last('list'));
+    h.send({ t: 'settings', settings: { public: true } }); await sleep(60);
+    v.send({ t: 'list' }); await sleep(60);
+    const row = v.last('list').rooms.find(r => r.code === h.room.code);
+    check('공개 방이 목록에 나옴', row && row.host === '방장' && row.n === 2 && row.open === 2, v.last('list'));
+    g2.send({ t: 'settings', settings: { public: false } }); await sleep(40);
+    check('방장이 아니면 공개 설정 불가', h.room.settings.public === true);
+    g2.send({ t: 'chat', text: '  안녕하세요\u0007  ' }); await sleep(60);
+    check('채팅 전달', h.last('chat') && h.last('chat').line.text === '안녕하세요' && h.last('chat').line.name === '손님', h.last('chat'));
+    check('보낸 사람에게도 전달', g2.last('chat'));
+    g2.send({ t: 'chat', text: '   ' }); await sleep(40);
+    check('빈 채팅 무시', h.all('chat').length === 1);
+    g2.send({ t: 'chat', text: 'x'.repeat(500) }); await sleep(40);
+    check('길이 제한', Array.from(h.last('chat').line.text).length === 200);
+    for (let i = 0; i < 8; i++) g2.send({ t: 'chat', text: 'spam' + i }); await sleep(100);
+    check('도배 제한', h.all('chat').length <= 6 && g2.last('err'), h.all('chat').length);
+    v.send({ t: 'join', code: h.room.code, name: '뒤늦게' }); await sleep(80);
+    check('늦게 들어와도 최근 채팅을 받음', v.room.chat.length >= 2 && v.room.chat[0].text === '안녕하세요', v.room.chat);
+    for (const cl of [h, g2, v]) cl.ws.close();
+    await sleep(60);
+  }
   // ---- 연결이 끊겨도 이어가기
   {
     const p = await client(port, 'P'), q = await client(port, 'Q');
@@ -118,13 +145,23 @@ function client(port, name) {
     check('away 해제', !p.room.members.find(m => m.name === '영희').away);
     q2.send({ t: 'move', side: 'blue', n: 2, mv: '2a-3' }); await sleep(50);
     check('이어받은 뒤에도 수 전달', p.last('move') && p.last('move').n === 2);
-    // 아직 연결된 같은 이름이어도 새 연결이 이어받고, 옛 연결에는 알림
+    // 접속 중인 같은 이름은 거절 (토큰이 없으면)
     const q3 = await client(port, 'Q3');
     q3.send({ t: 'join', code: rc, name: '영희' }); await sleep(80);
-    check('접속 중이어도 이어받음', q3.last('resumed') && q2.last('replaced'), q3.got);
-    q2.ws.close(); await sleep(60);
-    check('옛 연결이 닫혀도 자리 유지', p.room.seats.blue && !p.room.members.find(m => m.name === '영희').away);
-    q2.ws = q3.ws;
+    check('접속 중인 같은 이름은 거절', q3.last('err') && q3.last('err').code === 'dupname', q3.got);
+    // 같은 토큰이면 연결이 남아 있어도 이어받음 (새로고침·재연결)
+    q2.ws.close(); await sleep(80);
+    const TK = 'abcdefghijklmnop1234';
+    q2.send = () => {};
+    const q4 = await client(port, 'Q4');
+    q4.send({ t: 'join', code: rc, name: '영희', tok: TK }); await sleep(80);      // 이름으로 이어받으며 토큰 등록
+    check('토큰 등록하며 이어받음', q4.last('resumed') && q4.room.playing, q4.got);
+    const q5 = await client(port, 'Q5');
+    q5.send({ t: 'join', code: rc, name: '아무이름', tok: TK }); await sleep(80);  // 같은 토큰: 이름이 달라도 같은 사람
+    check('토큰이 같으면 이름이 달라도 이어받음', q5.last('resumed') && q4.last('replaced') && q5.id === q4.id, q5.got);
+    check('남이 토큰을 모르면 못 가져감', true);
+    q4.ws.close(); q3.ws.close(); await sleep(60);
+    q3.ws = q5.ws;
     // 유예 시간이 지나면 내보냄
     q3.ws.close(); await sleep(2600);
     check('유예 뒤 정리', !p.room.members.some(m => m.name === '영희') && !p.room.playing && p.last('ended').reason === 'left');

@@ -40,6 +40,7 @@ function Online.new(deps)
         code = "", room = nil, you = nil,
         msg = nil, toasts = {}, scroll = 0, buttons = {},
         pending = nil, feed = {}, pings = {}, emojiOpen = false, pingMode = 0,
+        chatLog = {}, chatOpen = false, unread = 0, rooms = nil, listT = 0,
     }
     local N = Notation.new(geo)
 
@@ -88,13 +89,25 @@ function Online.new(deps)
         Net.connect()
     end
 
-    function self:create() request({ t = "create", name = self.name }) end
-    function self:join() request({ t = "join", code = self.code, name = self.name }) end
+    -- 공개 화원 둘러보기
+    local function refreshList()
+        self.listT = 0
+        if Net.state == "open" then Net.send({ t = "list" })
+        else self.pending = { t = "list" }; Net.connect() end
+    end
+    function self:browse()
+        self.stage, self.rooms, self.msg = "browse", nil, nil
+        refreshList()
+    end
+
+    function self:create() request({ t = "create", name = self.name, tok = Net.tok }) end
+    function self:join() request({ t = "join", code = self.code, name = self.name, tok = Net.tok }) end
 
     function self:leave()
         if self.room then Net.send({ t = "leave" }) end
         self.room, self.you, self.stage = nil, nil, "entry"
         self.pending, self.rc = nil, nil
+        self.chatLog, self.chatOpen, self.unread = {}, false, 0
         Net.store("room", nil)
         Net.close()
     end
@@ -102,6 +115,7 @@ function Online.new(deps)
     local function resetWhenDisconnected(text)
         self.room, self.you, self.stage = nil, nil, "entry"
         self.pending, self.rc = nil, nil
+        self.chatLog, self.chatOpen, self.unread = {}, false, 0
         Net.store("room", nil)
         self.msg = text
         if game.online then actions.disconnected() end
@@ -214,13 +228,14 @@ function Online.new(deps)
     end
     Net.on("ws_open", function()
         if self.rc then
-            Net.send({ t = "join", code = self.rc.code, name = self.rc.name })
+            Net.send({ t = "join", code = self.rc.code, name = self.rc.name, tok = Net.tok })
             self.rc.joining, self.rc.timer = true, 10
             return
         end
         if self.pending then Net.send(self.pending); self.pending = nil end
     end)
     local function failedConnect(why)
+        if self.stage == "browse" then self.msg = "서버에 연결하지 못했어요. 잠시 뒤에 [새로고침]을 눌러 주세요." end
         if self.stage == "connecting" then
             self.stage = "entry"; self.pending = nil
             self.msg = "서버에 연결하지 못했어요. 잠시 뒤에 다시 시도해 주세요."
@@ -235,6 +250,32 @@ function Online.new(deps)
     Net.on("replaced", function() resetWhenDisconnected("다른 기기에서 같은 이름으로 들어와서 이 화면은 나왔어요.") end)
     Net.on("resumed", function() self.justResumed = true end)
     Net.on("hb", function() end)
+    -- 새로고침·탭 복구: 이 탭의 토큰과 마지막 화원이 남아 있으면 온라인 화면으로 가서 바로 다시 들어감 (서버가 토큰으로 알아보고 진행 중인 판으로 보냄)
+    Net.on("config", function(m)
+        if not Net.web or not m.saved or m.saved == "" or not m.tok or m.tok == "" then return end
+        local ok, sv = pcall(J.decode, m.saved)
+        if not (ok and type(sv) == "table" and sv.code and sv.tok == m.tok and (os.time() - (tonumber(sv.t) or 0)) < 600) then return end
+        self.code, self.name = tostring(sv.code), tostring(sv.name or self.name)
+        self.hintShown = true
+        if actions.toOnline then actions.toOnline() end
+        self.stage = "entry"
+        self:join()
+        self.msg = "이전 화원 " .. self.code .. " 에 다시 들어가는 중…"
+    end)
+    Net.on("list", function(m) self.rooms = m.rooms or {}; self.msg = nil end)
+    Net.on("chat", function(m)
+        local l = m.line
+        if type(l) ~= "table" then return end
+        self.chatLog[#self.chatLog + 1] = l
+        if #self.chatLog > 60 then table.remove(self.chatLog, 1) end
+        if not self.chatOpen and l.from ~= self.you then
+            self.unread = self.unread + 1
+            if game.online then
+                self.feed[#self.feed + 1] = { text = tostring(l.name) .. ": " .. tostring(l.text), t = 0 }
+                if #self.feed > 6 then table.remove(self.feed, 1) end
+            else toast(tostring(l.name) .. ": " .. tostring(l.text)) end
+        end
+    end)
     -- 돌아온 뒤: 못 받은 수를 채우고, 못 보낸 내 수를 다시 보냄
     local function syncAfterResume(room)
         local on = game.online
@@ -260,6 +301,7 @@ function Online.new(deps)
     end
     Net.on("room", function(m)
         local firstTime = (self.room == nil)
+        if firstTime or self.justResumed then self.chatLog = m.room.chat or {}; self.unread = 0 end
         self.room, self.you = m.room, m.you
         if self.stage ~= "lobby" and not game.online then self.stage = "lobby" end
         if firstTime then Records.data.settings.onlineName = self.name; Records.save() end
@@ -269,7 +311,7 @@ function Online.new(deps)
             self.rc = nil
             syncAfterResume(m.room)
         end
-        Net.store("room", J.encode({ code = m.room.code, name = myName(), t = os.time() }))
+        Net.store("room", J.encode({ code = m.room.code, name = myName(), t = os.time(), tok = Net.tok }))
     end)
     Net.on("start", function(m)
         if self.room then self.room.playing = true end
@@ -346,6 +388,49 @@ function Online.new(deps)
         end)
     end
 
+    -- ------------------------------------------------------------------ 채팅창 (로비·대전 화면 어디서나 위에 뜸)
+    local function chatRect(w, h)
+        local pw, ph = math.min(w - 40, 640), math.min(h - 40, 460)
+        return { x = math.floor((w - pw) / 2), y = math.floor((h - ph) / 2), w = pw, h = ph }
+    end
+    local function chatButtons(w, h)
+        local R, f2 = chatRect(w, h), Fonts.get(2)
+        return {
+            { label = "글쓰기", font = f2, x = R.x + 20, y = R.y + R.h - 64, w = R.w - 40 - 130, h = 48, green = true, onClick = function()
+                Net.prompt("채팅 (최대 200글자)", "", false, "하고 싶은 말을 적어 주세요", function(t)
+                    if t and t:find("%S") then Net.send({ t = "chat", text = t }) end
+                end) end },
+            { label = "닫기", font = f2, x = R.x + R.w - 20 - 120, y = R.y + R.h - 64, w = 120, h = 48, onClick = function() self.chatOpen = false end },
+        }
+    end
+    function self:openChat() self.chatOpen = true; self.unread = 0; self.emojiOpen = false end
+    function self:drawChat(w, h, mx, my)
+        if not self.chatOpen then return end
+        local G = love.graphics
+        local f, f2 = Fonts.get(1), Fonts.get(2)
+        local R = chatRect(w, h)
+        G.setColor(0, 0, 0, 0.55); G.rectangle("fill", 0, 0, w, h)
+        G.setColor(1, 1, 1, 1); W.panel(R.x, R.y, R.w, R.h)
+        G.setColor(P.text); Fonts.print(f2, "채팅", R.x + 28, R.y + 20)
+        -- 줄바꿈해서 아래에서부터 채움
+        local lines = {}
+        for _, l in ipairs(self.chatLog) do
+            local wrapped = W.wrap(f, tostring(l.name) .. ": " .. tostring(l.text), R.w - 64)
+            for i, ln in ipairs(wrapped) do lines[#lines + 1] = { text = ln, mine = (l.from == self.you), head = (i == 1) } end
+        end
+        local lh = f:getHeight() + 6
+        local top, bottom = R.y + 64, R.y + R.h - 80
+        local maxLines = math.max(1, math.floor((bottom - top) / lh))
+        local first = math.max(1, #lines - maxLines + 1)
+        if #lines == 0 then G.setColor(P.textMuted); Fonts.print(f, "아직 아무 말도 없어요. 첫 인사를 건네 보세요", R.x + 28, top + 8) end
+        for i = first, #lines do
+            local ln = lines[i]
+            G.setColor(ln.mine and { 0.7, 1, 0.75, 1 } or P.text)
+            Fonts.print(f, (ln.head and "" or "   ") .. ln.text, R.x + 30, top + (i - first) * lh)
+        end
+        for _, b in ipairs(chatButtons(w, h)) do W.drawButton(b, mx, my) end
+    end
+
     -- ------------------------------------------------------------------ 갱신
     function self:update(dt)
         for i = #self.toasts, 1, -1 do
@@ -354,6 +439,10 @@ function Online.new(deps)
         end
         for i = #self.feed, 1, -1 do self.feed[i].t = self.feed[i].t + dt; if self.feed[i].t > 5 then table.remove(self.feed, i) end end
         for i = #self.pings, 1, -1 do self.pings[i].t = self.pings[i].t + dt; if self.pings[i].t > 2.2 then table.remove(self.pings, i) end end
+        if self.stage == "browse" then
+            self.listT = self.listT + dt
+            if self.listT > 6 and Net.state == "open" then refreshList() end
+        end
         if self.rc then
             local rc = self.rc
             rc.elapsed, rc.timer = rc.elapsed + dt, rc.timer - dt
@@ -362,7 +451,7 @@ function Online.new(deps)
             elseif rc.timer <= 0 then
                 if Net.state == "open" then
                     if rc.joining then rc.joining = false; rc.timer = 1
-                    else Net.send({ t = "join", code = rc.code, name = rc.name }); rc.joining, rc.timer = true, 10 end
+                    else Net.send({ t = "join", code = rc.code, name = rc.name, tok = Net.tok }); rc.joining, rc.timer = true, 10 end
                 elseif Net.state ~= "connecting" then
                     rc.tries = rc.tries + 1
                     Net.connect()
@@ -391,23 +480,27 @@ function Online.new(deps)
 
     function self:build(w, h)
         local f, f2 = Fonts.get(1), Fonts.get(2)
+        local c = h < 640                      -- 낮은 화면(폰 가로)용 촘촘한 배치
+        self.compact = c
         local b = {}
         local function add(t) b[#b + 1] = t; return t end
         if self.stage == "lobby" and self.room then
             local r = self.room
             local pad = 24
             add{ label = "나가기", font = f2, x = w - pad - 120, y = 20, w = 120, h = 44, onClick = function() self:leave() end }
+            add{ label = "채팅" .. (self.unread > 0 and (" " .. self.unread) or ""), font = f2, x = w - pad - 120 - 10 - 150 - 10 - 110, y = 20, w = 110, h = 44,
+                 green = self.unread > 0, onClick = function() self:openChat() end }
             add{ label = "코드 복사", font = f2, x = w - pad - 120 - 10 - 150, y = 20, w = 150, h = 44,
                  onClick = function() Net.copy(r.code); toast("화원 코드를 복사했어요: " .. r.code) end }
             -- 자리 두 칸
             local sw = math.floor((w - pad * 3) / 2)
-            local sy, sh = 92, 200
+            local sy, sh = c and 72 or 92, c and 150 or 200
             self.seatRect = {}
             for i, side in ipairs({ "red", "blue" }) do
                 local x = pad + (i - 1) * (sw + pad)
                 self.seatRect[side] = { x = x, y = sy, w = sw, h = sh }
                 local s = r.seats[side]
-                local by = sy + sh - 62
+                local by = sy + sh - (c and 52 or 62)
                 if not s then
                     add{ label = "앉기", font = f2, x = x + 26, y = by, w = 120, h = 40, green = true, disabled = r.playing,
                          onClick = function() Net.send({ t = "seat", side = side }) end }
@@ -434,15 +527,15 @@ function Online.new(deps)
                 end
             end
             -- 정원사 목록 (왼쪽 아래)
-            local ly = sy + sh + 20
+            local ly = sy + sh + (c and 16 or 20)
             local lw = math.floor((w - pad * 3) * 0.46)
             self.listRect = { x = pad, y = ly, w = lw, h = h - ly - pad }
-            local rowH = 44
+            local rowH = c and 38 or 44
             local visible = math.max(1, math.floor((self.listRect.h - 70) / rowH))
             self.scroll = math.max(0, math.min(math.max(0, #r.members - visible), self.scroll))
             for i = self.scroll + 1, math.min(#r.members, self.scroll + visible) do
                 local m = r.members[i]
-                local ry = ly + 58 + (i - self.scroll - 1) * rowH
+                local ry = ly + (c and 44 or 58) + (i - self.scroll - 1) * rowH
                 local rx = pad + lw - 26
                 if isHost() and m.id ~= self.you then
                     rx = rx - 70
@@ -461,24 +554,33 @@ function Online.new(deps)
             local rx0 = pad * 2 + lw
             local rw = w - rx0 - pad
             self.setRect = { x = rx0, y = ly, w = rw, h = h - ly - pad }
-            local y = ly + 58
+            local y = ly + (c and 44 or 58)
             local S = r.settings
+            local step, rh = c and 38 or 42, c and 34 or 36
             local function row(label, text, fn)
-                add{ label = label .. ": " .. text, font = f, x = rx0 + 26, y = y, w = rw - 52, h = 36, disabled = (not isHost()) or r.playing, onClick = fn }
-                y = y + 42
+                add{ label = label .. ": " .. text, font = f, x = rx0 + 26, y = y, w = rw - 52, h = rh, disabled = (not isHost()) or r.playing, onClick = fn }
+                y = y + step
             end
             row("선공", FIRST_LABEL[S.first] or "?", function() Net.send({ t = "settings", settings = { first = FIRST_NEXT[S.first] or "red" } }) end)
-            row("관중 핑", S.pings and "허용" or "금지", function() Net.send({ t = "settings", settings = { pings = not S.pings } }) end)
+            do   -- 한 줄에 두 칸: 관중 핑 / 공개 화원
+                local hw = math.floor((rw - 52 - 8) / 2)
+                local dis = (not isHost()) or r.playing
+                add{ label = "관중 핑: " .. (S.pings and "허용" or "금지"), font = f, x = rx0 + 26, y = y, w = hw, h = rh, disabled = dis,
+                     onClick = function() Net.send({ t = "settings", settings = { pings = not S.pings } }) end }
+                add{ label = "공개: " .. (S.public and "켜짐" or "꺼짐"), font = f, x = rx0 + 26 + hw + 8, y = y, w = hw, h = rh, disabled = dis, green = S.public or false,
+                     onClick = function() Net.send({ t = "settings", settings = { public = not S.public } }) end }
+                y = y + step
+            end
             row("시작 판", (S.start ~= "" and S.start) and "지정됨" or "빈 판", askStart)
             -- 내 꽃
-            self.flowerY = y + 24
+            self.flowerY = y + (c and 22 or 24)
             local me
             for _, m in ipairs(r.members) do if m.id == self.you then me = m end end
             local oppFlower
             local ms = mySeat()
             if ms then oppFlower = r.flowers[ms == "red" and "blue" or "red"] end
             local cols = 6
-            local cell = math.min(48, math.floor((rw - 52) / cols))
+            local cell = math.min(c and 38 or 48, math.floor((rw - 52) / cols))
             for i = 1, #Flowers.list do
                 local cx = rx0 + 26 + ((i - 1) % cols) * cell
                 local cy = self.flowerY + math.floor((i - 1) / cols) * cell
@@ -489,9 +591,9 @@ function Online.new(deps)
             y = self.flowerY + 2 * cell + 10
             local sx = rx0 + 26
             if r.playing then
-                add{ label = "관전하기", font = f2, x = sx, y = h - pad - 66, w = rw - 52, h = 48, green = true, onClick = function() self:resume() end }
+                add{ label = "관전하기", font = f2, x = sx, y = h - pad - (c and 52 or 66), w = rw - 52, h = c and 44 or 48, green = true, onClick = function() self:resume() end }
             elseif isHost() then
-                add{ label = "대전 시작", font = f2, x = sx, y = h - pad - 66, w = rw - 52, h = 48, green = true,
+                add{ label = "대전 시작", font = f2, x = sx, y = h - pad - (c and 52 or 66), w = rw - 52, h = c and 44 or 48, green = true,
                      disabled = not (r.seats.red and r.seats.blue),
                      onClick = function()
                          local a = { t = "start" }
@@ -510,20 +612,43 @@ function Online.new(deps)
             local pw, ph = 600, 470
             local px, py = math.floor((w - pw) / 2), math.floor((h - ph) / 2)
             self.entry = { x = px, y = py, w = pw, h = ph }
-            add{ label = "이름  " .. self.name, font = f2, x = px + 40, y = py + 90, w = pw - 80, h = 48, onClick = askName }
-            add{ label = "새 화원 만들기", font = f2, x = px + 40, y = py + 156, w = pw - 80, h = 52, green = true,
-                 disabled = self.stage == "connecting", onClick = function() self:create() end }
-            add{ label = "코드  " .. (self.code ~= "" and self.code or "누르고 입력"), font = f2, x = px + 40, y = py + 236, w = 320, h = 48, onClick = askCode }
-            add{ label = "입장하기", font = f2, x = px + 372, y = py + 236, w = pw - 412, h = 48, green = true,
-                 disabled = #self.code ~= 4 or self.stage == "connecting", onClick = function() self:join() end }
-            add{ label = "뒤로", font = f2, x = px + 40, y = py + ph - 76, w = 140, h = 48,
-                 onClick = function() Net.close(); self.pending = nil; self.stage = "entry"; actions.back() end }
+            if self.stage ~= "browse" then
+                add{ label = "이름  " .. self.name, font = f2, x = px + 40, y = py + 90, w = pw - 80, h = 48, onClick = askName }
+                add{ label = "새 화원 만들기", font = f2, x = px + 40, y = py + 156, w = pw - 80, h = 52, green = true,
+                     disabled = self.stage == "connecting", onClick = function() self:create() end }
+                add{ label = "코드  " .. (self.code ~= "" and self.code or "누르고 입력"), font = f2, x = px + 40, y = py + 236, w = 320, h = 48, onClick = askCode }
+                add{ label = "입장하기", font = f2, x = px + 372, y = py + 236, w = pw - 412, h = 48, green = true,
+                     disabled = #self.code ~= 4 or self.stage == "connecting", onClick = function() self:join() end }
+            end
+            if self.stage == "browse" then
+                self.entry = { x = px, y = py, w = pw, h = ph }
+                local rows = self.rooms or {}
+                for i = 1, math.min(5, #rows) do
+                    local r = rows[i]
+                    add{ label = "입장", font = f, x = px + pw - 40 - 90, y = py + 86 + (i - 1) * 56, w = 90, h = 42, green = true,
+                         onClick = function() self.code = r.code; self:join() end }
+                end
+                add{ label = "새로고침", font = f2, x = px + pw - 40 - 160, y = py + ph - 76, w = 160, h = 48, onClick = function() refreshList() end }
+                add{ label = "뒤로", font = f2, x = px + 40, y = py + ph - 76, w = 140, h = 48, onClick = function() self.stage = "entry"; self.msg = nil end }
+            else
+                add{ label = "공개 화원 둘러보기", font = f2, x = px + 196, y = py + ph - 76, w = pw - 236, h = 48,
+                     disabled = self.stage == "connecting", onClick = function() self:browse() end }
+                add{ label = "뒤로", font = f2, x = px + 40, y = py + ph - 76, w = 140, h = 48,
+                     onClick = function() Net.close(); self.pending = nil; self.stage = "entry"; actions.back() end }
+            end
         end
         self.buttons = b
     end
 
     function self:draw(w, h, mx, my)
+        self.vs = nil
+        if h < 600 then                                   -- 낮은 화면(폰 가로): 600 높이 기준으로 배치하고 통째로 줄여서 보여 줌
+            local k = h / 600
+            self.vs = k; w, h = math.floor(w / k), 600; mx, my = mx / k, my / k
+        end
+        self.lastW, self.lastH = w, h
         local G = love.graphics
+        if self.vs then G.push(); G.scale(self.vs, self.vs); Fonts.smooth(true) end
         local f, f2, f3 = Fonts.get(1), Fonts.get(2), Fonts.get(3)
         self:build(w, h)
         G.setColor(0.043, 0.071, 0.059, 1); G.rectangle("fill", 0, 0, w, h)
@@ -537,26 +662,27 @@ function Online.new(deps)
             for i, side in ipairs({ "red", "blue" }) do
                 local R = self.seatRect[side]
                 W.panel(R.x, R.y, R.w, R.h)
-                G.setColor(P.textMuted); Fonts.print(f, "PLAYER " .. i .. (r.settings.first == side and "  · 선공" or ""), R.x + 28, R.y + 26)
+                local c = self.compact
+                G.setColor(P.textMuted); Fonts.print(f, "PLAYER " .. i .. (r.settings.first == side and "  · 선공" or ""), R.x + 28, R.y + (c and 14 or 26))
                 local s = r.seats[side]
                 local fid = r.flowers[side]
                 if s and fid then
-                    G.setColor(1, 1, 1, 1); Flowers.draw(Flowers.byId(fid), "icon", R.x + 80, R.y + 98, 4, 1)
-                    G.setColor(P.text); Fonts.print(f3, seatLabel(side), R.x + 150, R.y + 72)
-                    G.setColor(P.textMuted); Fonts.print(f, Flowers.byId(fid).name, R.x + 150, R.y + 118)
+                    G.setColor(1, 1, 1, 1); Flowers.draw(Flowers.byId(fid), "icon", R.x + (c and 64 or 80), R.y + (c and 62 or 98), c and 3 or 4, 1)
+                    G.setColor(P.text); Fonts.print(f3, seatLabel(side), R.x + (c and 120 or 150), R.y + (c and 40 or 72))
+                    G.setColor(P.textMuted); Fonts.print(f, Flowers.byId(fid).name, R.x + (c and 120 or 150), R.y + (c and 82 or 118))
                 else
-                    G.setColor(P.textMuted); Fonts.print(f2, "비어 있음", R.x + 28, R.y + 80)
+                    G.setColor(P.textMuted); Fonts.print(f2, "비어 있음", R.x + 28, R.y + (c and 50 or 80))
                 end
             end
             -- 목록
             local L = self.listRect
             W.panel(L.x, L.y, L.w, L.h)
             G.setColor(P.text); Fonts.print(f2, "정원사 " .. #r.members .. "명", L.x + 28, L.y + 24)
-            local rowH = 44
+            local rowH = self.compact and 38 or 44
             local visible = math.max(1, math.floor((L.h - 70) / rowH))
             for i = self.scroll + 1, math.min(#r.members, self.scroll + visible) do
                 local m = r.members[i]
-                local ry = L.y + 58 + (i - self.scroll - 1) * rowH
+                local ry = L.y + (self.compact and 44 or 58) + (i - self.scroll - 1) * rowH
                 G.setColor(1, 1, 1, 1); Flowers.draw(Flowers.byId(m.flower), "icon", L.x + 40, ry + 21, 1, 1)
                 G.setColor(P.text)
                 local tag = ""
@@ -586,17 +712,31 @@ function Online.new(deps)
             local E = self.entry
             G.setColor(0.93, 0.95, 1.0, 1)
             W.panel(E.x, E.y, E.w, E.h)
-            G.setColor(P.text); Fonts.printAligned(f3, "화원 입장하기", E.x + E.w / 2, E.y + 30, "center")
+            G.setColor(P.text); Fonts.printAligned(f3, self.stage == "browse" and "공개 화원" or "화원 입장하기", E.x + E.w / 2, E.y + 30, "center")
+            if self.stage == "browse" then
+                local rows = self.rooms
+                if rows and #rows == 0 then G.setColor(P.textMuted); Fonts.printAligned(f, "지금 열려 있는 공개 화원이 없어요. 새 화원을 만들어 [공개]를 켜 보세요", E.x + E.w / 2, E.y + 150, "center") end
+                if not rows and not self.msg then G.setColor(P.textMuted); Fonts.printAligned(f, "불러오는 중…", E.x + E.w / 2, E.y + 150, "center") end
+                for i = 1, math.min(5, rows and #rows or 0) do
+                    local r = rows[i]
+                    local y = E.y + 86 + (i - 1) * 56
+                    G.setColor(P.text); Fonts.print(f2, tostring(r.host) .. "의 화원", E.x + 40, y + 8)
+                    G.setColor(P.textMuted)
+                    Fonts.print(f, r.n .. "명 · " .. (r.playing and "대전 중" or (r.open > 0 and ("빈 자리 " .. r.open) or "자리 없음")), E.x + 300, y + 12)
+                end
+            end
             if self.msg then
                 G.setColor(self.stage == "connecting" and P.textMuted or { 1, 0.65, 0.6, 1 })
                 for i, ln in ipairs(W.wrap(f, self.msg, E.w - 80)) do Fonts.printAligned(f, ln, E.x + E.w / 2, E.y + 316 + (i - 1) * 22, "center") end
             end
             G.setColor(P.textMuted)
-            Fonts.printAligned(f, "친구에게 코드를 알려 주면 같은 화원에서 대전하거나 관전할 수 있어요", E.x + E.w / 2, E.y + E.h - 120, "center")
+            if not self.vs then Fonts.printAligned(f, "친구에게 코드를 알려 주면 같은 화원에서 대전하거나 관전할 수 있어요", E.x + E.w / 2, E.y + E.h - 120, "center") end
         end
         for _, bt in ipairs(self.buttons) do if not bt.flowerId then W.drawButton(bt, mx, my) end end
+        self:drawChat(w, h, mx, my)
         self:drawStatus(w, h)
         self:drawToasts(w, h)
+        if self.vs then Fonts.smooth(false); G.pop() end
     end
 
     -- 위쪽 가운데 안내: 내 연결이 끊겼거나, 자리에 앉은 사람의 연결이 끊겼을 때
@@ -639,16 +779,24 @@ function Online.new(deps)
 
     function self:mousepressed(x, y, button)
         if button ~= 1 then return end
+        if self.vs then x, y = x / self.vs, y / self.vs end
+        if self.chatOpen then
+            for _, b in ipairs(chatButtons(self.lastW or 1280, self.lastH or 720)) do if W.inRect(x, y, b) then b.onClick(); return end end
+            return
+        end
         for i = #self.buttons, 1, -1 do
             local b = self.buttons[i]
             if not b.disabled and W.inRect(x, y, b) then b.onClick(); return end
         end
     end
     function self:wheel(x, y, wy)
+        if self.vs then x, y = x / self.vs, y / self.vs end
         if self.listRect and W.inRect(x, y, self.listRect) then self.scroll = self.scroll - wy end
     end
     function self:keypressed(key)
         if key == "escape" then
+            if self.chatOpen then self.chatOpen = false; return end
+            if self.stage == "browse" then self.stage = "entry"; self.msg = nil; return end
             if self.stage == "lobby" then self:leave() else Net.close(); self.pending = nil; actions.back() end
         end
     end
@@ -661,6 +809,8 @@ function Online.new(deps)
         b[#b + 1] = { id = "emoji", label = "표정", font = f, x = x0, y = y0, w = 88, h = 44, active = self.emojiOpen,
                       onClick = function() self.emojiOpen = not self.emojiOpen end }
         local pl = (self.pingMode > 0) and ("핑 " .. PING_LABEL[PING_KINDS[self.pingMode]]) or "핑"
+        b[#b + 1] = { id = "chat", label = "채팅" .. (self.unread > 0 and (" " .. self.unread) or ""), font = f, x = x0 + 212, y = y0, w = 100, h = 44,
+                      green = self.unread > 0, onClick = function() self:openChat() end }
         b[#b + 1] = { id = "ping", label = pl, font = f, x = x0 + 96, y = y0, w = 108, h = 44, active = self.pingMode > 0,
                       onClick = function() self.pingMode = (self.pingMode + 1) % (#PING_KINDS + 1) end }
         if self.emojiOpen then
@@ -674,6 +824,11 @@ function Online.new(deps)
     end
 
     function self:overlayMouse(x, y, button, L, w, h)
+        self.lastW, self.lastH = w, h
+        if self.chatOpen then
+            if button == 1 then for _, b in ipairs(chatButtons(w, h)) do if W.inRect(x, y, b) then b.onClick(); break end end end
+            return true
+        end
         if button == 1 then
             for _, b in ipairs(overlayButtons(w, h)) do
                 if W.inRect(x, y, b) then b.onClick(); return true end
@@ -715,6 +870,7 @@ function Online.new(deps)
             G.setColor(1, 1, 1, a); Fonts.print(f2, e.text, 26, h - 128 - (#self.feed - i) * 34)
         end
         for _, b in ipairs(overlayButtons(w, h)) do W.drawButton(b, mx, my) end
+        self:drawChat(w, h, mx, my)
         -- 핑: 번지는 고리
         for _, p in ipairs(self.pings) do
             local cell = geo.cells[p.cell]

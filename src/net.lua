@@ -51,7 +51,7 @@ function Net.on(name, fn) Net.handlers[name] = fn end
 
 local function dispatch(m)
     local t = m.t
-    if t == "config" then Net.server = m.server; Net.saved = m.saved
+    if t == "config" then Net.server = m.server; Net.saved = m.saved; Net.tok = m.tok
     elseif t == "ws_open" then Net.state = "open"
     elseif t == "ws_close" then Net.state = "closed"
     elseif t == "ws_err" then if Net.state ~= "open" then Net.state = "error"; Net.errWhy = m.why end

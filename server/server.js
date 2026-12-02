@@ -16,6 +16,8 @@ const EMOJIS = new Set(['smile', 'heart', 'clap', 'wow', 'sad', 'gg', 'think', '
 const PING_KINDS = new Set(['look', 'here', 'no']);
 const AI_LEVELS = new Set(['novice', 'apprentice', 'decent', 'pro', 'artist', 'elf']);
 const MAX_START = 12000;
+const MAX_CHAT = 200;          // 한 줄 글자 수
+const CHAT_KEEP = 60;          // 방에 보관하는 최근 줄 수 (늦게 들어온 사람·돌아온 사람이 볼 수 있게)
 // 연결이 끊겨도 자리를 지켜 주는 시간. 이 안에 같은 이름으로 다시 들어오면 그대로 이어 감 (기기·주소와 상관없음)
 const GRACE_MS = parseInt(process.env.GRACE_SECONDS || '600', 10) * 1000;
 
@@ -66,7 +68,7 @@ function roomView(room) {
     members: [...room.members.values()].map(m => ({ id: m.id, name: m.name, flower: m.flower, away: m.ws ? undefined : true })),
     seats: { red: seatView(room.seats.red), blue: seatView(room.seats.blue) },
     flowers: { red: flowerOfSeat(room, 'red'), blue: flowerOfSeat(room, 'blue') },
-    settings: room.settings, playing: room.playing,
+    settings: room.settings, playing: room.playing, chat: room.chat.slice(-CHAT_KEEP),
     game: room.playing ? { next: room.game.next, n: room.game.n, moves: room.game.moves, flowers: room.game.flowers, first: room.game.first } : null,
   };
 }
@@ -132,6 +134,7 @@ function removeMember(room, id) {
   else sendRoom(room);
 }
 
+function cleanTok(t) { t = String(t == null ? '' : t); return /^[A-Za-z0-9_-]{16,64}$/.test(t) ? t : ''; }
 function sameName(a, b) { return a.normalize('NFC').toLowerCase() === b.normalize('NFC').toLowerCase(); }
 
 // 같은 이름의 기존 참가자를 이어받음. 돌려주는 값: 이어받았으면 true
@@ -140,6 +143,7 @@ function takeOver(c, room, m) {
   clearTimeout(m.timer); m.timer = null;
   if (oldWs) { const oc = oldWs._c; if (oc) oc.room = null; send(oldWs, { t: 'replaced' }); try { oldWs.close(); } catch (e) {} }
   m.ws = c.ws; c.id = m.id; c.room = room; c.name = m.name;
+  if (c.tok) m.tok = c.tok;
   send(c.ws, { t: 'resumed' });
   sendRoom(room);
 }
@@ -148,35 +152,69 @@ function joinRoom(c, room, name) {
   c.name = cleanName(name);
   const id = room.nextMemberId++;
   c.id = id; c.room = room;
-  room.members.set(id, { id, name: c.name, flower: freeFlower(room, []), ws: c.ws });
+  room.members.set(id, { id, name: c.name, flower: freeFlower(room, []), ws: c.ws, tok: c.tok || '' });
   return id;
 }
 
 const handlers = {
   create(c, m) {
+    c.tok = cleanTok(m.tok);
     if (c.room) leaveRoom(c);
     if (rooms.size >= MAX_ROOMS) return send(c.ws, { t: 'err', msg: '지금은 방을 더 만들 수 없어요. 잠시 뒤에 다시 시도해 주세요.' });
     const code = newCode();
     if (!code) return send(c.ws, { t: 'err', msg: '방을 만들지 못했어요.' });
     const room = { code, host: 0, nextMemberId: 1, members: new Map(), seats: { red: null, blue: null },
-      settings: { rule: 'two', first: 'red', pings: true, start: '' }, playing: false, game: null };
+      settings: { rule: 'two', first: 'red', pings: true, start: '', public: false }, playing: false, game: null, chat: [] };
     rooms.set(code, room);
     room.host = joinRoom(c, room, m.name);
     sendRoom(room);
   },
   join(c, m) {
+    c.tok = cleanTok(m.tok);
     if (c.room) leaveRoom(c);
     const code = String(m.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
     const room = rooms.get(code);
     if (!room) return send(c.ws, { t: 'err', msg: '그런 화원이 없어요. 코드를 다시 확인해 주세요.', code: 'noroom' });
     const nm = cleanName(m.name);
+    // 1) 이 브라우저 탭의 토큰이 같으면 같은 사람 (연결이 남아 있어도 이어받음)
+    const byTok = c.tok && [...room.members.values()].find(x => x.tok && x.tok === c.tok);
+    if (byTok) return takeOver(c, room, byTok);
+    // 2) 연결이 끊긴 자리는 같은 이름이면 누가 와도 이어받음 (기기가 바뀌어도 됨)
     const same = [...room.members.values()].find(x => sameName(x.name, nm));
-    if (same) return takeOver(c, room, same);        // 연결이 남아 있어도 같은 이름이면 새 연결이 이어받음 (쓰던 기기에는 '나왔다'고 알림)
+    if (same) {
+      if (!same.ws) return takeOver(c, room, same);
+      return send(c.ws, { t: 'err', msg: '같은 이름이 이미 접속해 있어요. 다른 이름을 쓰거나, 쓰던 기기가 끊긴 뒤에 다시 들어와 주세요.', code: 'dupname' });
+    }
     if (room.members.size >= MAX_MEMBERS) return send(c.ws, { t: 'err', msg: '화원이 가득 찼어요.' });
     joinRoom(c, room, m.name);
     sendRoom(room);
   },
   hb(c) { send(c.ws, { t: 'hb' }); },
+  // 공개 화원 목록: 방장이 '공개'로 해 둔 방 중 아직 자리가 있는 것
+  list(c) {
+    const out = [];
+    for (const r of rooms.values()) {
+      if (!r.settings.public || r.members.size >= MAX_MEMBERS) continue;
+      const host = r.members.get(r.host);
+      out.push({ code: r.code, host: host ? host.name : '?', n: r.members.size, playing: r.playing,
+        open: (r.seats.red ? 0 : 1) + (r.seats.blue ? 0 : 1), rule: r.settings.rule });
+    }
+    out.sort((a, b) => (b.open > 0) - (a.open > 0) || b.n - a.n);
+    send(c.ws, { t: 'list', rooms: out.slice(0, 30) });
+  },
+  chat(c, m) {
+    const room = c.room; if (!room) return;
+    const text = Array.from(String(m.text == null ? '' : m.text).replace(/[\u0000-\u001f\u007f]/g, ' ').trim()).slice(0, MAX_CHAT).join('');
+    if (!text) return;
+    const now = Date.now();
+    c.chatTimes = (c.chatTimes || []).filter(t => now - t < 10000);
+    if (c.chatTimes.length >= 5) return send(c.ws, { t: 'err', msg: '채팅이 너무 빨라요. 잠시 뒤에 다시 보내 주세요.' });
+    c.chatTimes.push(now);
+    const mem = room.members.get(c.id);
+    const line = { from: c.id, name: mem ? mem.name : c.name, text, at: now };
+    room.chat.push(line); if (room.chat.length > CHAT_KEEP) room.chat.shift();
+    broadcast(room, { t: 'chat', line });
+  },
   leave(c) { leaveRoom(c); send(c.ws, { t: 'left' }); },
   seat(c, m) {
     const room = c.room; if (!room || room.playing) return;
@@ -229,6 +267,7 @@ const handlers = {
     if (v.rule === 'two' || v.rule === 'broom') s.rule = v.rule;
     if (v.first === 'red' || v.first === 'blue' || v.first === 'random') s.first = v.first;
     if (typeof v.pings === 'boolean') s.pings = v.pings;
+    if (typeof v.public === 'boolean') s.public = v.public;
     if (typeof v.start === 'string') s.start = v.start.slice(0, MAX_START);
     sendRoom(room);
   },

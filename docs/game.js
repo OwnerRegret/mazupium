@@ -284,6 +284,6 @@ Module.expectedDataFileDownloads++;
     }
 
   }
-  loadPackage({"package_uuid":"4d8bf817-13c4-4e09-98b7-304ac35e3b35","remote_package_size":1324598,"files":[{"filename":"/game.love","crunched":0,"start":0,"end":1324598,"audio":false}]});
+  loadPackage({"package_uuid":"b9b66629-bf77-4c9e-830f-ba9fd26d8b85","remote_package_size":1327332,"files":[{"filename":"/game.love","crunched":0,"start":0,"end":1327332,"audio":false}]});
 
 })();

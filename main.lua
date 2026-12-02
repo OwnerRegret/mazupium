@@ -241,6 +241,7 @@ function love.load()
         back = function() scene = "title"; title:reset() end,
         play = function() ui:reset(); scene = "play" end,
         lobby = function() scene = "online" end,
+        toOnline = function() scene = "online" end,
         disconnected = function() game.aiLock = true; scene = "online" end,
     } })
     Net.on("resize", function(m)                  -- 웹: 브라우저 창에 맞춰 캔버스 크기를 바꿈

@@ -26,6 +26,12 @@ function Fonts.get(mult)
     return f
 end
 
+-- 화면을 정수가 아닌 배율로 줄여 그릴 때(폰 가로 화면): 글자가 뭉개지지 않게 잠깐 부드러운 필터로
+function Fonts.smooth(on)
+    local m = on and "linear" or "nearest"
+    for _, f in pairs(cache) do f:setFilter(m, m) end
+end
+
 -- 도트 캔버스 안에서 쓰는 폰트 (DPI 무관, 12 × mult 도트)
 local artCache = {}
 function Fonts.getArt(mult)

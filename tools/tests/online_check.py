@@ -114,5 +114,29 @@ check("이어받히면 방에서 나옴", on.room == nil and went.disc)
 Net.dispatch({ t = "ws_close" })
 check("나온 뒤 끊김은 재연결 안 함", on.rc == nil)
 
+-- ---- 채팅·공개 화원
+local on2 = Online.new({ geo = geo2, game = g, aiplayer = ap, actions = { back = function() end, play = function() end, lobby = function() end, disconnected = function() end } })
+on2:open(); on2:browse()
+check("둘러보기 시작", on2.stage == "browse")
+Net.dispatch({ t = "ws_msg", m = { t = "list", rooms = { { code = "ZZ99", host = "봄", n = 2, playing = false, open = 1, rule = "two" } } } })
+on2:build(1280, 720); on2:draw(1280, 720, 0, 0)
+local joinBtn
+for _, bt in ipairs(on2.buttons) do if bt.label == "입장" then joinBtn = bt end end
+check("목록에 입장 단추", joinBtn ~= nil)
+sent = {}; Net.state = "open"
+joinBtn.onClick()
+check("공개 화원 입장 요청", lastSend("join") and lastSend("join").code == "ZZ99")
+local r5 = room(); r5.room.chat = { { from = "m2", name = "친구", text = "안녕", at = 1 } }
+Net.dispatch(r5)
+check("방 들어오면 최근 채팅", #on2.chatLog == 1 and on2.chatLog[1].text == "안녕", #on2.chatLog)
+Net.dispatch({ t = "ws_msg", m = { t = "chat", line = { from = "m2", name = "친구", text = "반가워요", at = 2 } } })
+check("채팅 받음", #on2.chatLog == 2 and on2.unread >= 1, on2.unread)
+on2:openChat(); on2:draw(1280, 720, 0, 0)
+check("채팅창 열면 안 읽음 0", on2.unread == 0 and on2.chatOpen)
+sent = {}
+on2:mousepressed(1, 1, 1)
+check("채팅창 열린 동안 뒤쪽 단추 안 눌림", #sent == 0)
+on2.chatOpen = false
+
 print(fails == 0 and '온라인 시험: 모두 통과' or ('실패 '..fails))
 ''')

@@ -81,6 +81,18 @@
     try { ws.send(JSON.stringify({ t: 'hb' })); } catch (e) {}
     setTimeout(function () { if (ws === mine && lastMsgAt < t0) { try { mine.close(); } catch (e) {} } }, 3000);
   });
+  // 이 브라우저 탭의 식별 토큰 (sessionStorage: 새로고침해도 유지, 탭을 닫으면 사라짐). 서버가 이걸로 같은 탭의 재연결을 알아봄
+  function myToken() {
+    try {
+      var t = sessionStorage.getItem('mazupium_tok');
+      if (!t) {
+        var a = new Uint8Array(18); (window.crypto || window.msCrypto).getRandomValues(a);
+        t = Array.prototype.map.call(a, function (b) { return 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]; }).join('');
+        sessionStorage.setItem('mazupium_tok', t);
+      }
+      return t;
+    } catch (e) { return ''; }
+  }
   function store(k, v) { try { if (v == null) localStorage.removeItem('mazupium_' + k); else localStorage.setItem('mazupium_' + k, v); } catch (e) {} }
   function load(k) { try { return localStorage.getItem('mazupium_' + k) || ''; } catch (e) { return ''; } }
   function connect(url) {
@@ -99,7 +111,10 @@
   function fit(quiet) {
     var dpr = window.devicePixelRatio || 1;
     var dw = Math.floor(window.innerWidth * dpr), dh = Math.floor(window.innerHeight * dpr);
-    var k = Math.max(1, Math.floor(Math.min(dw / 960, dh / 540)));
+    // 터치 기기(폰·태블릿)는 더 작은 기준(640x360)으로 확대해서 글자와 단추가 손가락 크기에 가깝게 나옴
+    var touch = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    var baseW = touch ? 640 : 960, baseH = touch ? 360 : 540;
+    var k = Math.max(1, Math.floor(Math.min(dw / baseW, dh / baseH)));
     var bw = Math.floor(dw / k), bh = Math.floor(dh / k);
     var c = document.getElementById('canvas');
     if (c) {
@@ -121,7 +136,7 @@
     fit: fit,
     fromLua: function (c) {
       switch (c.c) {
-        case 'init': toLua({ t: 'config', server: window.MAZUPIUM_SERVER || '', fullscreen: !!(document.fullscreenEnabled), saved: load('room') });
+        case 'init': toLua({ t: 'config', server: window.MAZUPIUM_SERVER || '', fullscreen: !!(document.fullscreenEnabled), saved: load('room'), tok: myToken() });
           luaReady = true; fit(); break;
         case 'connect': connect(c.url); break;
         case 'send': if (ws && ws.readyState === 1) ws.send(JSON.stringify(c.d)); break;

@@ -156,7 +156,8 @@ function Title.new(actions)
         if self.mode == "main" then
             local B = Config.title.buttons(w, h)
             local R = self:logoRect(w, h)
-            if R then B.y = R.y + R.h + 16 end          -- 로고 바로 아래부터
+            if h < 520 then B.x, B.y, B.w = w * 0.74, 12, math.min(B.w, math.floor(w * 0.4))
+            elseif R then B.y = R.y + R.h + 16 end          -- 로고 바로 아래부터
             local labels = {
                 { "시작하기", function() self.mode = "start" end },        -- → 1:1 대결 / 인공지능과 플레이
                 { "설정",     function() self.mode = "settings" end },
@@ -168,7 +169,7 @@ function Title.new(actions)
             local bh, gap = B.h, B.gap                       -- 작은 창에서는 단추 높이·간격을 줄여 화면 안에 들어오게
             local need = #labels * bh + (#labels - 1) * gap
             local avail = h - B.y - 14
-            if need > avail then local k = math.max(0.6, avail / need); bh, gap = math.floor(bh * k), math.floor(gap * k) end
+            if need > avail then local k = math.max(h < 520 and 0.3 or 0.6, avail / need); bh, gap = math.floor(bh * k), math.floor(gap * k) end
             for i, it in ipairs(labels) do
                 add(it[1], B.x - B.w * 0.5, B.y + (i - 1) * (bh + gap), B.w, bh, it[2])
             end
@@ -329,6 +330,11 @@ function Title.new(actions)
         local im = Assets.img("title/logo.png")
         if not im then return nil end
         local T = Config.titleLayout
+        if h < 520 then                                              -- 낮은 화면(폰 가로): 로고는 왼쪽, 단추는 오른쪽 한 줄
+            local k = math.max(1, math.floor(math.min(w * 0.46 / im:getWidth(), (h - 40) / im:getHeight())))
+            local lw, lh = im:getWidth() * k, im:getHeight() * k
+            return { im = im, k = k, x = math.floor(w * 0.27 - lw / 2), y = math.floor((h - lh) / 2), w = lw, h = lh }
+        end
         local btnH = 5 * (T.buttonH + T.buttonGap)
         local k = math.max(1, math.floor(math.min(w * 0.62 / im:getWidth(), (h - btnH - 56) / im:getHeight())))
         local lw, lh = im:getWidth() * k, im:getHeight() * k
@@ -336,8 +342,15 @@ function Title.new(actions)
     end
 
     function self:draw(w, h, mx, my)
+        local rw, rh = w, h
+        self.vs = nil
+        if h < 520 and self.mode ~= "main" then       -- 낮은 화면(폰 가로)의 하위 메뉴: 540 높이 기준 배치를 통째로 줄여서 보여 줌
+            local k = h / 540
+            self.vs = k; w, h = math.floor(w / k), 540; mx, my = mx / k, my / k
+        end
         self:build(w, h)
-        self:drawScenery(w, h)
+        self:drawScenery(rw, rh)
+        if self.vs then love.graphics.push(); love.graphics.scale(self.vs, self.vs); Fonts.smooth(true) end
         local ink, outl = { 1, 1, 1, 1 }, { 0.14, 0.24, 0.36, 1 }
 
         if self.mode == "main" or self.mode == "start" or self.mode == "ai" or self.mode == "learn" or self.mode == "stages" or self.mode == "advstages" then
@@ -374,10 +387,12 @@ function Title.new(actions)
         end
 
         for _, b in ipairs(self.buttons) do W.drawButton(b, mx, my) end
+        if self.vs then Fonts.smooth(false); love.graphics.pop() end
     end
 
     function self:mousepressed(x, y, button)
         if button ~= 1 then return end
+        if self.vs then x, y = x / self.vs, y / self.vs end
         for i = #self.buttons, 1, -1 do          -- 위에 그려진 것(펼친 목록)부터
             local b = self.buttons[i]
             if not b.disabled and W.inRect(x, y, b) then b.onClick(); return end
