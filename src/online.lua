@@ -642,9 +642,11 @@ function Online.new(deps)
 
     function self:draw(w, h, mx, my)
         self.vs = nil
-        if h < 600 then                                   -- 낮은 화면(폰 가로): 600 높이 기준으로 배치하고 통째로 줄여서 보여 줌
-            local k = h / 600
-            self.vs = k; w, h = math.floor(w / k), 600; mx, my = mx / k, my / k
+        local k = 1
+        if h < 600 then k = h / 600 end                   -- 낮은 화면(폰 가로): 600 높이 기준으로 배치하고 통째로 줄여서 보여 줌
+        if w / k < 700 then k = w / 700 end               -- 좁은 화면(폰 세로): 폭 700 기준
+        if k < 1 then
+            self.vs = k; w, h = math.floor(w / k), math.floor(h / k); mx, my = mx / k, my / k
         end
         self.lastW, self.lastH = w, h
         local G = love.graphics

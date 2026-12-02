@@ -70,9 +70,17 @@ function Garden.new()
     -- 배치 (도트 좌표)
     -- ---------------------------------------------------------------
     function self:layout()
+        local sw, sh = love.graphics.getDimensions()
+        if sh > sw * 1.15 then Pixel.setScale(Pixel.uiScale(sw, sh), sw, sh) end      -- 세로: 꽃밭은 보드보다 작은 배율
         local w, h = Pixel.w, Pixel.h
         local n = #Flowers.list
         local sp = (w * C.arcRx) * math.rad(C.arcSpread) / n * math.cos(math.rad(C.arcSpread) / 2)   -- 부채꼴 가장자리의 꽃 간격(도트)
+        if h > w * 1.15 then           -- 세로 화면: 2줄 x 6칸 격자
+            local cols = 6
+            return { w = w, h = h, sp = w / cols, n = n, portrait = true, cols = cols,
+                     rootY = math.floor(h * 0.44), rowGap = math.floor(h * 0.19), bw = 44, bh = 30,
+                     basketTop = h - 30 - C.basketLift }
+        end
         local bw, bh = 44, 30          -- 바구니 몸통(그림은 위 10도트 손잡이 포함 44x40)
         return { w = w, h = h, sp = sp, n = n, x0 = (w - sp * n) / 2,
                  rootY = math.floor(h * C.rowY), bw = bw, bh = bh,
@@ -82,6 +90,14 @@ function Garden.new()
     -- 꽃 i 의 자리. 꽃송이는 부채꼴(방사형)로 퍼져 있고, 줄기는 중심 쪽으로 살짝 기울어 땅에 닿음
     -- 반환: 꽃송이 x, 줄기 길이, 꽃송이 y, 뿌리 x, 뿌리 y
     function self:slot(i, Lg)
+        if Lg.portrait then
+            local col, row = (i - 1) % Lg.cols, math.floor((i - 1) / Lg.cols)
+            local stemH = (i % 2 == 0) and C.stemLong or C.stemShort
+            local hx = (col + 0.5) * Lg.sp
+            local ry = Lg.rootY + row * Lg.rowGap
+            local hy = ry - stemH - 7
+            return math.floor(hx), stemH, math.floor(hy), math.floor(hx), math.floor(ry)
+        end
         local a = math.rad(C.arcSpread) * ((i - 0.5) / Lg.n - 0.5)
         local stemH = (i % 2 == 0) and C.stemLong or C.stemShort
         local hx = Lg.w * 0.5 + Lg.w * C.arcRx * math.sin(a)
@@ -172,7 +188,7 @@ function Garden.new()
     function self:cloverRect(w, h)
         if not self.p2Desc or not self.p2Label or self.leave then return nil end
         local lf = Fonts.get(C.sideLabelScale)
-        local nf = Fonts.get(C.sideNameScale)
+        local nf = Fonts.get(Lg.portrait and 3 or C.sideNameScale)
         local ly = h - C.sideBottom - nf:getHeight() - lf:getHeight() - 4
         local k = math.max(2, math.floor(Pixel.PX * 0.5))
         local s = 32 * k
@@ -502,12 +518,12 @@ function Garden.new()
         -- ===== 꽃 이름 (바구니·담긴 꽃·집은 꽃보다 아래 층: 그것들이 글자를 덮음)
         local fade = self.leave and (1 - smooth(self.leave.t / 0.35)) or 1
         -- 꽃 이름: 배경 없이 흰 글씨, 꽃송이 바로 아래. 하나만 옮기기: config garden.nameOffset
-        local nsc = fitScale("하나둘", Lg.sp * PX * 2 - 8, C.nameScaleMax)
+        local nsc = fitScale("하나둘", Lg.sp * PX * (Lg.portrait and 1 or 2) - 8, C.nameScaleMax)
         local nf = Fonts.get(nsc)
         for i, f in ipairs(Flowers.list) do
             if not gone[f] then
                 local x, _, hy = self:slot(i, Lg)
-                local o = C.nameOffset[f.key] or { 0, 0 }
+                local o = (not Lg.portrait and C.nameOffset[f.key]) or { 0, 0 }
                 local taken = self:isTaken(f) or (self.drag and self.drag.flower == f)
                 local a = (taken and 0.35 or 1) * fade
                 local nx, ny = x * PX + o[1], (hy + 13) * PX + o[2]
@@ -650,25 +666,28 @@ function Garden.new()
         end
         local tt = C.title(w, h)
         if fade > 0 then
+            local ttl = "꽃을 골라 아래 바구니에 담아 주세요"
+            if Lg.portrait then tt = { x = w / 2, y = Config.menu.y + Config.menu.buttonSize + 14, scale = fitScale(ttl, w - 16, tt.scale) } end
             local tf = Fonts.get(tt.scale)
-            local tw = tf:getWidth("꽃을 골라 아래 바구니에 담아 주세요")
-            local tx = math.max(tw / 2 + 8, math.min(tt.x, (w - 300) - tw / 2))      -- 창이 좁으면 오른쪽 위 단추(타이머·규칙·메뉴)를 피해 왼쪽으로
+            local tw = tf:getWidth(ttl)
+            local tx = Lg.portrait and w / 2 or math.max(tw / 2 + 8, math.min(tt.x, (w - 300) - tw / 2))      -- 창이 좁으면 오른쪽 위 단추(타이머·규칙·메뉴)를 피해 왼쪽으로
             Fonts.printOutlined(tf, "꽃을 골라 아래 바구니에 담아 주세요", tx, tt.y, "center",
                 { 1, 1, 1, fade }, { 0.16, 0.30, 0.45, fade }, 2)
         end
         -- 바구니 안내: 아래 = 드래그 안내 (당겨져 고정되면 사라짐), 위 = 시작 확인
         if not self.leave then
             if self.latched or self.upLatched then
-                local f = Fonts.get(C.askScale)
+                local askMsg = self.latched and "게임을 시작하시겠습니까?" or "놓으면 바구니를 비워요"
+                local f = Fonts.get(Lg.portrait and fitScale(askMsg, w - 16, C.askScale) or C.askScale)
                 local askY = Lg.basketTop - (C.pullThreshold + C.pullSnap)     -- 위로 당겨 고정된 자리 기준 (두 안내 모두 같은 높이)
                 Fonts.printOutlined(f, self.latched and "게임을 시작하시겠습니까?" or "놓으면 바구니를 비워요", w / 2, (askY - 46) * PX - f:getHeight(), "center",
                     { 1, 1, 1, 1 }, { 0.10, 0.17, 0.30, 1 }, 2)
             else
-                local f = Fonts.get(C.hintScale)
                 local ok = self:canStart()
                 local any = self.assigned.red or self.assigned.blue
                 local msg = ok and "바구니를 아래로 드래그해 게임 시작 · 위로 당기면 비우기"
                     or (any and "꽃 두 송이를 담아 주세요 · 바구니를 위로 당기면 비우기" or "꽃 두 송이를 담아 주세요")
+                local f = Fonts.get(Lg.portrait and fitScale(msg, w - 16, C.hintScale) or C.hintScale)
                 local ty = (Lg.h - C.hintFromBottom) * PX - f:getHeight() / 2     -- 화면 맨 아래 풀잎 줄
                 G.setColor(0, 0, 0, 0.30); Fonts.printAligned(f, msg, w / 2 + 2, ty + 2, "center")
                 G.setColor(1, 1, 1, ok and 1 or 0.7); Fonts.printAligned(f, msg, w / 2, ty, "center")
@@ -678,11 +697,11 @@ function Garden.new()
         -- 양쪽 아래: PLAYER n + 색이 입혀진 꽃 이름 (인 게임 꽃 이름처럼)
         for _, p in ipairs({ "red", "blue" }) do
             local left = (p == "red")
-            local x = left and C.sideMargin or (w - C.sideMargin)
+            local x = left and (Lg.portrait and 10 or C.sideMargin) or (w - (Lg.portrait and 10 or C.sideMargin))
             local align = left and "left" or "right"
             local fl = self.assigned[p]
-            local nf = Fonts.get(C.sideNameScale)
-            local lf = Fonts.get(C.sideLabelScale)
+            local nf = Fonts.get(Lg.portrait and 3 or C.sideNameScale)
+            local lf = Fonts.get(Lg.portrait and 2 or C.sideLabelScale)
             local ny = h - C.sideBottom - nf:getHeight()
             local ly = ny - lf:getHeight() - 4
             local a = fade

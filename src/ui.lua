@@ -218,6 +218,9 @@ function UI.new(geo, actions)
             local CB, L = Config.confirmBtn, self.layout
             local bx = math.min(w - 20 - CB.w, math.floor(L.cx + CB.x * L.R))
             local by = math.floor(L.cy - CB.h / 2)
+            if h > w * 1.15 then       -- 세로 화면: 보드 아래 가운데
+                bx = math.floor(w / 2 - CB.w / 2); by = math.floor(L.cy + L.R * 1.9 + 16)
+            end
             local canConfirm = game:canConfirm() and not game.viewOwners and not game.aiLock
             local cb = { id = "confirm", label = "턴 확정", font = Fonts.get(CB.scale), x = bx, y = by, w = CB.w, h = CB.h,
                 disabled = not canConfirm, green = canConfirm, onClick = function() game:confirmTurn() end }

@@ -18,7 +18,7 @@ function Pixel.update(w, h)
     if s == "auto" or type(s) ~= "number" then
         local B = Config.board
         local playH = h - B.topMargin - B.bottomMargin
-        s = math.floor(math.min(playH / (B.discR * B.radiusDivisor), w / (B.discR * 6.2)))
+        s = math.floor(math.min(playH / (B.discR * B.radiusDivisor), w / (B.discR * (h > w * 1.15 and 4.9 or 6.2))))
     end
     Pixel.PX = math.max(Config.pixel.minScale or 1, s)
     Pixel.w = math.ceil(w / Pixel.PX)
@@ -34,7 +34,10 @@ end
 -- 화단·타이틀 화면용 배율 (300x200 도트 기준)
 function Pixel.uiScale(w, h)
     local s = Config.pixel.uiScale
-    if s == "auto" or type(s) ~= "number" then s = math.floor(math.min(w / 300, h / 200)) end
+    if s == "auto" or type(s) ~= "number" then
+        if h > w * 1.15 then s = math.floor(math.min(w / 150, h / 280))      -- 세로 화면: 폭 150도트 기준
+        else s = math.floor(math.min(w / 300, h / 200)) end
+    end
     return math.max(1, s)
 end
 

@@ -40,7 +40,10 @@ Config.piece = { style = "plain", scale = 1, shadow = 0.28, dropTime = 0.14, dro
 
 -- 왼쪽 위 "TURN n" (도트 좌표)
 Config.turn = { x = 6, y = 3, scale = 2 }
-function Config.turnText(w, h) return Config.turn end
+function Config.turnText(w, h)
+    if h > w * 1.15 then return { x = 4, y = 2, scale = 1 } end      -- 세로 화면: 작게
+    return Config.turn
+end
 
 -- 오른쪽 아래 꽃 이름 (도트). 현재 차례가 앞, 상대가 위에 작고 어둡게
 Config.flowerName = {
@@ -52,6 +55,7 @@ function Config.flowerNameText(w, h, PX)
     local F = Config.flowerName
     local t = {}
     for k, v in pairs(F) do t[k] = v end
+    if h > w * 1.15 then t.scale = 1; t.backScale = 1; t.backDrop = 9 end
     t.right = w - F.rightMargin
     t.bottom = h - F.bottomMargin
     return t

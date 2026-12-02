@@ -113,7 +113,8 @@
     var dw = Math.floor(window.innerWidth * dpr), dh = Math.floor(window.innerHeight * dpr);
     // 터치 기기(폰·태블릿)는 더 작은 기준(640x360)으로 확대해서 글자와 단추가 손가락 크기에 가깝게 나옴
     var touch = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-    var baseW = touch ? 640 : 960, baseH = touch ? 360 : 540;
+    var portrait = touch && dh > dw;
+    var baseW = touch ? (portrait ? 360 : 640) : 960, baseH = touch ? (portrait ? 560 : 360) : 540;
     var k = Math.max(1, Math.floor(Math.min(dw / baseW, dh / baseH)));
     var bw = Math.floor(dw / k), bh = Math.floor(dh / k);
     var c = document.getElementById('canvas');

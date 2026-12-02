@@ -30,13 +30,14 @@ function QM.new(actions)
         b[#b + 1] = { icon = "hamburger", active = self.open, x = hx, y = M.y, w = M.buttonSize, h = M.buttonSize,
                       onClick = function() self.open = not self.open; self.ruleOpen = false; self.timerOpen = false end }
         -- [규칙: 이름] [타이머: 이름] 버튼 (메뉴 왼쪽). 이름은 짧게 (가운데 안내 문구를 가리지 않게)
-        local rlabel = "규칙: " .. Rules.name(Rules.current())
+        local narrow = w < 520
+        local rlabel = narrow and "규칙" or ("규칙: " .. Rules.name(Rules.current()))
         local rw = W.fitWidth(mf, rlabel, 16) + 24                     -- +24: 오른쪽 삼각형 자리
         local rx = hx - 10 - rw
         b[#b + 1] = { label = rlabel, font = mf, active = self.ruleOpen, triangle = true, open = self.ruleOpen,
                       x = rx, y = M.y, w = rw, h = M.buttonSize,
                       onClick = function() self.ruleOpen = not self.ruleOpen; self.open = false; self.timerOpen = false end }
-        local tlabel = "타이머: " .. Timers.short(Timers.current())
+        local tlabel = narrow and "타이머" or ("타이머: " .. Timers.short(Timers.current()))
         local tw = W.fitWidth(mf, tlabel, 16) + 24
         b[#b + 1] = { label = tlabel, font = mf, active = self.timerOpen, triangle = true, open = self.timerOpen,
                       x = rx - 10 - tw, y = M.y, w = tw, h = M.buttonSize,

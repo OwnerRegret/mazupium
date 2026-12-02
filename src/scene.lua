@@ -11,7 +11,8 @@ local G = love.graphics
 
 function Scene.draw(aw, ah, t)
     local C = Config.scene
-    local hz = math.floor(ah * C.horizon)
+    local portrait = ah > aw * 1.15               -- 세로 화면: 하늘을 위로 줄이고 들판을 길게
+    local hz = math.floor(ah * (portrait and 0.30 or C.horizon))
     G.setColor(1, 1, 1, 1)
     local sky = Assets.img("scene/sky.png")
     if sky then
@@ -23,11 +24,12 @@ function Scene.draw(aw, ah, t)
     local sp = C.cloudSpeed
     local big = Assets.img("scene/cloud_big.png")
     if big then G.draw(big, math.floor((aw * 0.60 + t * sp) % (aw + big:getWidth()) - big:getWidth()), math.max(0, hz - big:getHeight() + 6)) end
-    for k = 0, 1 do
-        local c = Assets.img("scene/cloud_" .. k .. ".png")
+    for k = 0, (portrait and 4 or 1) do
+        local c = Assets.img("scene/cloud_" .. (k % 2) .. ".png")
         if c then
             local x = (aw * (0.08 + k * 0.38) + t * sp * (1.6 + k * 0.5)) % (aw + c:getWidth() + 10) - c:getWidth()
-            G.draw(c, math.floor(x), math.floor(hz * (0.18 + k * 0.22)))
+            local fy = portrait and (0.10 + (k * 0.19) % 0.62) or (0.18 + k * 0.22)
+            G.draw(c, math.floor(x), math.floor(hz * fy))
         end
     end
     local meadow = Assets.img("scene/meadow.png")
