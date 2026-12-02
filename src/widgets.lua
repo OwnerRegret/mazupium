@@ -54,8 +54,8 @@ local function nineOr(name, corner, x, y, w, h, fallbackBg, fallbackBorder, forc
         local inset = (corner >= 6 and 3 or 2) * sc
         local iw, ih = math.ceil((w - inset * 2) / sc), math.ceil((h - inset * 2) / sc)
         if iw > 0 and ih > 0 then
-            local fim, q = Assets.tiled("ui/" .. name .. "_fill.png", iw, ih)
-            if fim then love.graphics.draw(fim, q, math.floor(x + inset), math.floor(y + inset), 0, sc, sc) end
+            local fim = Assets.img("ui/" .. name .. "_fill.png")
+            if fim then Pixel.tile(fim, math.floor(x + inset), math.floor(y + inset), iw, ih, 0, 0, sc) end
         end
         Pixel.nine(img, x, y, w, h, corner, sc)
         return true

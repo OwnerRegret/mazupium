@@ -71,12 +71,28 @@ function Pixel.finish()
 end
 
 -- 이미지 타일 채우기 (도트 좌표)
-function Pixel.tile(img, x, y, w, h, ox, oy)
-    if not img then return end
-    img:setWrap("repeat", "repeat")
+-- 그림을 (x,y) 에서 w×h (그림 도트 단위) 칸에 반복해서 깖. ox,oy = 시작 오프셋, sc = 확대 배율.
+-- 웹(WebGL1)은 가로세로가 2의 거듭제곱이 아닌 그림의 repeat 가 안 돼서(첫 타일만 나오고 가장자리가 늘어남)
+-- setWrap 에 기대지 않고 타일을 하나씩 직접 그림.
+function Pixel.tile(img, x, y, w, h, ox, oy, sc)
+    if not img or w <= 0 or h <= 0 then return end
+    sc = sc or 1
+    local iw, ih = img:getWidth(), img:getHeight()
+    ox, oy = (ox or 0) % iw, (oy or 0) % ih
     tileQuad = tileQuad or love.graphics.newQuad(0, 0, 1, 1, 1, 1)
-    tileQuad:setViewport(ox or 0, oy or 0, w, h, img:getWidth(), img:getHeight())
-    love.graphics.draw(img, tileQuad, x, y)
+    local G = love.graphics
+    local ty = -oy
+    while ty < h do
+        local sy0, sy1 = math.max(ty, 0), math.min(ty + ih, h)
+        local tx = -ox
+        while tx < w do
+            local sx0, sx1 = math.max(tx, 0), math.min(tx + iw, w)
+            tileQuad:setViewport(sx0 - tx, sy0 - ty, sx1 - sx0, sy1 - sy0, iw, ih)
+            G.draw(img, tileQuad, x + sx0 * sc, y + sy0 * sc, 0, sc, sc)
+            tx = tx + iw
+        end
+        ty = ty + ih
+    end
 end
 
 -- 9-slice: img 를 모서리 corner(도트) 기준으로 나눠 (x,y,w,h) 에 scale 배로 그림

@@ -46,6 +46,7 @@ end
 function Settings.apply()
     local s = S()
     if not love.window then return end
+    if require("src.net").web then return end            -- 웹: 캔버스 크기는 브라우저 창이 정함 (tools/web/bridge.js → main.lua 의 resize)
     if s.fullscreen then
         pcall(love.window.setFullscreen, true, "desktop")
         return
@@ -69,6 +70,7 @@ function Settings.resize(w, h)
     local s = S()
     local pw, ph = lastW or w, lastH or h
     lastW, lastH = w, h
+    if require("src.net").web then return end
     if Settings._lock or s.fullscreen or s.freeAspect ~= false then return end
     local rw, rh = Settings.resolve()
     local nw, nh = w, h
@@ -91,19 +93,26 @@ function Settings.items(onConfig)
     local s = S()
     local items = {}
     local function add(label, onClick, active) items[#items + 1] = { label = label, onClick = onClick, active = active } end
+    local web = require("src.net").web
+    if web then          -- 웹: 전체화면은 브라우저가 처리, 화면 크기/화면비 항목은 없음
+        add("전체화면", function() require("src.net").cmd({ c = "fullscreen" }) end, false)
+    else
     add("전체화면: " .. (s.fullscreen and "켜짐" or "꺼짐"), function()
         s.fullscreen = not s.fullscreen; Records.save(); Settings.apply()
     end, s.fullscreen)
+    end
     local r = s.resolution or "auto"
     local ri = 1
     for i, v in ipairs(Settings.RESOLUTIONS) do if v == r then ri = i end end
     local rw, rh = Settings.resolve()
+    if not web then
     add("화면: " .. (r == "auto" and ("자동 " .. rw .. "x" .. rh) or r), function() Settings.dropOpen = not Settings.dropOpen end)
     items[#items].triangle = true; items[#items].open = Settings.dropOpen; items[#items].isResolution = true
     add("화면비 자유: " .. (s.freeAspect ~= false and "켜짐" or "꺼짐"), function()
         s.freeAspect = (s.freeAspect == false); Records.save()
         if s.freeAspect == false then local w, h = love.graphics.getDimensions(); Settings.resize(w, h) end
     end, s.freeAspect ~= false)
+    end
     local bi                         -- nil = 세부 설정으로 바꾼 값
     for i, v in ipairs(Settings.BLOOM_SIZES) do if math.abs(v.mul - (Config.bloom.mul or 0.55)) < 0.005 then bi = i end end
     add("꽃 크기: " .. (bi and Settings.BLOOM_SIZES[bi].label or "세부설정됨"), function()

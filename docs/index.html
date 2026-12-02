@@ -22,14 +22,8 @@
 <script>
   window.addEventListener('keydown', function (e) { if ([32, 37, 38, 39, 40].indexOf(e.keyCode) > -1) e.preventDefault(); }, false);
   window.addEventListener('click', function () { window.focus(); });
-  // 화면 비율(16:9)을 지키며 창에 꽉 차게
-  function fit() {
-    var c = document.getElementById('canvas'), r = 16 / 9;
-    var w = window.innerWidth, h = window.innerHeight;
-    if (w / h > r) w = h * r; else h = w / r;
-    c.style.width = Math.floor(w) + 'px'; c.style.height = Math.floor(h) + 'px';
-  }
-  window.addEventListener('resize', fit); fit();
+  // 캔버스 크기는 bridge.js 의 fit() 이 정함 (창 크기에 맞추고 정수배로)
+  MazuBridge.fit();
   var Module = {
     arguments: ['./game.love'],
     INITIAL_MEMORY: 134217728,

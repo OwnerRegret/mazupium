@@ -243,6 +243,13 @@ function love.load()
         lobby = function() scene = "online" end,
         disconnected = function() game.aiLock = true; scene = "online" end,
     } })
+    Net.on("resize", function(m)                  -- 웹: 브라우저 창에 맞춰 캔버스 크기를 바꿈
+        local w, h = math.floor(tonumber(m.w) or 0), math.floor(tonumber(m.h) or 0)
+        if w < 320 or h < 240 then return end
+        local cw, ch = love.graphics.getDimensions()
+        if cw ~= w or ch ~= h then pcall(love.window.updateMode, w, h, {}) end
+        Net.cmd({ c = "refit" })
+    end)
     Net.onPaste = function(text)
         if scene == "review" then review:pasteText(text)
         elseif scene == "title" and title.mode == "main" then tryImport(text) end

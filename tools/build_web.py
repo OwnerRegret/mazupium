@@ -23,6 +23,8 @@ wl = os.path.join(DIST, 'web.love')
 with zipfile.ZipFile(wl, 'w', zipfile.ZIP_DEFLATED) as z:
     conf = open(os.path.join(ROOT, 'conf.lua'), encoding='utf-8').read()
     conf = '\n'.join(l for l in conf.split('\n') if not re.search(r't\.modules\.(audio|sound)\s*=\s*false', l))
+    conf = re.sub(r't\.window\.highdpi\s*=\s*true', 't.window.highdpi = false', conf)      # 웹: 배율은 CSS 가 맡음 (bridge.js fit)
+    conf = re.sub(r't\.window\.resizable\s*=\s*true', 't.window.resizable = false', conf)    # 웹: SDL 이 캔버스 크기를 CSS 에 맞춰 바꾸지 않게
     z.writestr('conf.lua', conf)
     for f in ('main.lua', 'config/default.json'): z.write(os.path.join(ROOT, f), f)
     for top in ('src', 'font', 'assets'):

@@ -83,12 +83,39 @@
     ws.onerror = function () { toLua({ t: 'ws_err' }); };
   }
 
+  // ---- 화면 크기: 장치 픽셀 기준으로 캔버스 크기를 정하고, 정수배로만 키워 도트·글자가 선명하게
+  //   (960x540 이상이 되는 가장 큰 정수 k 로 나눈 크기를 게임에 알림. CSS 크기 = 게임 크기 × k ÷ devicePixelRatio)
+  var luaReady = false, lastSize = null;
+  function fit(quiet) {
+    var dpr = window.devicePixelRatio || 1;
+    var dw = Math.floor(window.innerWidth * dpr), dh = Math.floor(window.innerHeight * dpr);
+    var k = Math.max(1, Math.floor(Math.min(dw / 960, dh / 540)));
+    var bw = Math.floor(dw / k), bh = Math.floor(dh / k);
+    var c = document.getElementById('canvas');
+    if (c) {
+      // 게임 안의 그림 크기는 bw×bh (Lua 가 updateMode 로 맞춤). 화면에는 정수 k 배 ÷ dpr 로 키워 보여 줌.
+      // (SDL 이 캔버스 CSS 크기를 건드릴 수 있어서, Lua 가 크기를 바꾼 뒤 'refit' 으로 한 번 더 적용)
+      var sc = k / dpr;
+      c.style.position = 'absolute';
+      c.style.width = (bw * sc) + 'px'; c.style.height = (bh * sc) + 'px';
+      c.style.left = Math.floor((window.innerWidth - bw * sc) / 2) + 'px';
+      c.style.top = Math.floor((window.innerHeight - bh * sc) / 2) + 'px';
+    }
+    lastSize = { t: 'resize', w: bw, h: bh };
+    if (luaReady && !quiet) toLua(lastSize);
+  }
+  window.addEventListener('resize', function () { fit(); });
+  document.addEventListener('fullscreenchange', function () { setTimeout(fit, 100); });
+
   window.MazuBridge = {
+    fit: fit,
     fromLua: function (c) {
       switch (c.c) {
-        case 'init': toLua({ t: 'config', server: window.MAZUPIUM_SERVER || '', fullscreen: !!(document.fullscreenEnabled) }); break;
+        case 'init': toLua({ t: 'config', server: window.MAZUPIUM_SERVER || '', fullscreen: !!(document.fullscreenEnabled) });
+          luaReady = true; fit(); break;
         case 'connect': connect(c.url); break;
         case 'send': if (ws && ws.readyState === 1) ws.send(JSON.stringify(c.d)); break;
+        case 'refit': fit(true); break;
         case 'close': try { if (ws) ws.close(); } catch (e) {} break;
         case 'copy': copyText(c.text); break;
         case 'open': window.open(c.url, '_blank'); break;

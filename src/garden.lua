@@ -650,7 +650,10 @@ function Garden.new()
         end
         local tt = C.title(w, h)
         if fade > 0 then
-            Fonts.printOutlined(Fonts.get(tt.scale), "꽃을 골라 아래 바구니에 담아 주세요", tt.x, tt.y, "center",
+            local tf = Fonts.get(tt.scale)
+            local tw = tf:getWidth("꽃을 골라 아래 바구니에 담아 주세요")
+            local tx = math.max(tw / 2 + 8, math.min(tt.x, (w - 300) - tw / 2))      -- 창이 좁으면 오른쪽 위 단추(타이머·규칙·메뉴)를 피해 왼쪽으로
+            Fonts.printOutlined(tf, "꽃을 골라 아래 바구니에 담아 주세요", tx, tt.y, "center",
                 { 1, 1, 1, fade }, { 0.16, 0.30, 0.45, fade }, 2)
         end
         -- 바구니 안내: 아래 = 드래그 안내 (당겨져 고정되면 사라짐), 위 = 시작 확인

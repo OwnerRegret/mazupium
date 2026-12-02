@@ -15,9 +15,8 @@ function Scene.draw(aw, ah, t)
     G.setColor(1, 1, 1, 1)
     local sky = Assets.img("scene/sky.png")
     if sky then
-        sky:setWrap("repeat", "clamp")
-        local q = G.newQuad(0, 0, aw, sky:getHeight(), sky:getWidth(), sky:getHeight())
-        G.draw(sky, q, 0, 0, 0, 1, (hz + 4) / sky:getHeight())
+        local sw, sy = sky:getWidth(), (hz + 4) / sky:getHeight()
+        for sx = 0, aw - 1, sw do G.draw(sky, sx, 0, 0, 1, sy) end      -- 옆으로 직접 이어 붙임 (웹 호환)
     else
         G.clear(0.35, 0.52, 0.88, 1)
     end
