@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no">
+<title>마주피움</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b1215; overflow: hidden; }
+  #wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; outline: none; }
+  #canvas { visibility: hidden; image-rendering: pixelated; }
+  #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #cfe8d0; font: 20px sans-serif; }
+  #bar { width: 260px; height: 10px; background: #1d2b24; border-radius: 5px; margin-top: 14px; overflow: hidden; }
+  #bar i { display: block; height: 100%; width: 0; background: #7cb774; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas></div>
+<div id="loading"><div>마주피움</div><div id="bar"><i id="barfill"></i></div><div id="msg" style="font-size:14px;margin-top:10px;opacity:.7"></div></div>
+<script src="server-config.js"></script>
+<script src="bridge.js"></script>
+<script>
+  window.addEventListener('keydown', function (e) { if ([32, 37, 38, 39, 40].indexOf(e.keyCode) > -1) e.preventDefault(); }, false);
+  window.addEventListener('click', function () { window.focus(); });
+  // 화면 비율(16:9)을 지키며 창에 꽉 차게
+  function fit() {
+    var c = document.getElementById('canvas'), r = 16 / 9;
+    var w = window.innerWidth, h = window.innerHeight;
+    if (w / h > r) w = h * r; else h = w / r;
+    c.style.width = Math.floor(w) + 'px'; c.style.height = Math.floor(h) + 'px';
+  }
+  window.addEventListener('resize', fit); fit();
+  var Module = {
+    arguments: ['./game.love'],
+    INITIAL_MEMORY: 134217728,
+    print: function (t) {
+      if (t.charCodeAt(0) === 1 && t.indexOf('\x01NET ') === 0) { try { MazuBridge.fromLua(JSON.parse(t.slice(5))); } catch (e) { console.error('bridge', e, t); } }
+      else console.log(t);
+    },
+    printErr: console.error.bind(console),
+    canvas: document.getElementById('canvas'),
+    setStatus: function (text) {
+      document.getElementById('msg').textContent = text || '';
+      if (!text && Module.remainingDependencies === 0) {
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('canvas').style.visibility = 'visible';
+      }
+    },
+    totalDependencies: 0, remainingDependencies: 0,
+    monitorRunDependencies: function (left) {
+      this.remainingDependencies = left;
+      this.totalDependencies = Math.max(this.totalDependencies, left);
+      var done = this.totalDependencies - left;
+      document.getElementById('barfill').style.width = (this.totalDependencies ? 100 * done / this.totalDependencies : 0) + '%';
+      Module.setStatus(left ? '준비 중… (' + done + '/' + this.totalDependencies + ')' : '');
+    }
+  };
+  Module.setStatus('내려받는 중…');
+  window.onerror = function () { document.getElementById('msg').textContent = '오류가 났어요. 페이지를 새로고침해 주세요.'; };
+  var applicationLoad = function () { Love(Module); };
+</script>
+<script src="game.js"></script>
+<script async src="love.js" onload="applicationLoad(this)"></script>
+</body>
+</html>

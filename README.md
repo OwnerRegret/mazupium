@@ -20,7 +20,7 @@
 
 온라인 대전은 **웹판에서만** 됩니다 (exe 의 [온라인] 버튼은 웹 주소를 안내). 웹판에서는 인공지능과 플레이·학습하기·돌아보기도 그대로 됩니다.
 
-- 웹판 만들기: `python tools/build_web.py` → `dist/web/` (index.html, game.data, game.js, love.js, love.wasm, bridge.js, server-config.js), `dist/Mazupium-web.zip` (itch.io 에 HTML 로 올림). love.js 는 처음 한 번 `tools/web_cache/` 에 npm 으로 설치합니다.
+- 웹판 만들기: `python tools/build_web.py` → `dist/web/` (index.html, game.data, game.js, love.js, love.wasm, bridge.js, server-config.js), `dist/Mazupium-web.zip` (itch.io 에 HTML 로 올림), `docs/` (같은 파일 — GitHub Pages 가 main / docs 에서 읽음). love.js 는 처음 한 번 `tools/web_cache/` 에 npm 으로 설치합니다.
 - 서버 주소: `dist/web/server-config.js` 한 줄 (`window.MAZUPIUM_SERVER = "wss://..."`). 다시 빌드하지 않아도 고칠 수 있습니다. 원본은 `tools/web/server-config.js`.
 - 서버: `server/server.js` (Node + ws). 방 코드로 사람을 묶고 수·이모지·핑·이름만 전달하는 중계 서버입니다. 자세한 건 `server/README.md`.
 - 코드 위치

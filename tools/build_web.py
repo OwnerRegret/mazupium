@@ -2,6 +2,7 @@
 #  1) 게임 파일을 모아 web.love (conf 의 audio/sound 끄는 줄은 웹에서 멈춤이 나서 뺌)
 #  2) love.js 11.4.1 (npm) 로 game.data/game.js/love.js/love.wasm 만들기  (처음 한 번만 tools/web_cache 에 npm 으로 설치)
 #  3) tools/web/ 의 index 틀·bridge.js·server-config.js 를 합쳐 dist/web/ 에 놓고 zip (itch.io: "HTML" 로 올리고 "Play in browser" 체크)
+#  4) docs/ 에도 같은 파일을 둠 (GitHub Pages: Settings > Pages > main / docs)
 #  서버 주소는 dist/web/server-config.js 한 줄만 고치면 됩니다 (다시 빌드하지 않아도 됨).
 import os, re, shutil, subprocess, sys, zipfile
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
@@ -46,4 +47,8 @@ shutil.rmtree(tmp, ignore_errors=True)
 zp = os.path.join(DIST, 'Mazupium-web.zip')
 with zipfile.ZipFile(zp, 'w', zipfile.ZIP_DEFLATED) as z:
     for f in os.listdir(OUT): z.write(os.path.join(OUT, f), f)
+# GitHub Pages: 설정에서 Source 를 main / docs 로 두면 docs/ 가 그대로 웹 주소가 됨
+PAGES = os.path.join(ROOT, 'docs')
+shutil.rmtree(PAGES, ignore_errors=True); shutil.copytree(OUT, PAGES)
+open(os.path.join(PAGES, '.nojekyll'), 'w').close()
 print('ok', OUT, zp, round(os.path.getsize(zp) / 1e6, 1), 'MB')
