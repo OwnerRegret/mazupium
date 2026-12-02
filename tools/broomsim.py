@@ -36,6 +36,9 @@ def main():
     ap.add_argument('--open', type=int, default=4, help='무작위 시작 수의 최대(2~이 값 사이 추첨)')
     ap.add_argument('--budget', type=float, default=0)
     ap.add_argument('--proBudget', type=float, default=0.1)
+    ap.add_argument('--start', type=int, default=25); ap.add_argument('--every', type=int, default=5)
+    ap.add_argument('--eps', type=float, default=0.0, help='한 수마다 무작위 실수를 둘 확률')
+    ap.add_argument('--styles', action='store_true', help='판마다 성격을 무작위로')
     ap.add_argument('--out', required=True)
     a = ap.parse_args()
     out = os.path.join(ROOT, a.out); os.makedirs(out, exist_ok=True)
@@ -49,7 +52,14 @@ def main():
     for i in range(a.games):
         seed = a.seed0 * 100000 + i
         if seed in done: continue
-        specs.append(dict(a=a.a, b=a.b, rule=a.rule, seed=seed, open=random.Random(seed).randint(2, a.open), proBudget=a.proBudget))
+        rg = random.Random(seed)
+        sp = dict(a=a.a, b=a.b, rule=a.rule, seed=seed, open=rg.randint(2, a.open), proBudget=a.proBudget, start=a.start, every=a.every, eps=a.eps)
+        if a.styles:
+            st = ['balance', 'attack', 'defense', 'cross', 'collect']
+            sp['sa'] = rg.choice(st); sp['sb'] = rg.choice(st)
+            if sp['sa'] == 'balance': del sp['sa']
+            if sp['sb'] == 'balance': del sp['sb']
+        specs.append(sp)
     print(f'할 일 {len(specs)}판', flush=True)
     t0 = time.time(); n = 0
     with mp.Pool(a.procs, initializer=worker_init) as pool, open(gpath, 'a', encoding='utf8') as f:
