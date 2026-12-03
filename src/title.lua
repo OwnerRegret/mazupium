@@ -371,7 +371,10 @@ function Title.new(actions)
                 Fonts.printOutlined(Fonts.get(T.scale), "마주피움", T.x, T.y, "center", ink, outl, 6)
             end
             if (self.mode == "ai" or self.mode == "stages" or self.mode == "advstages") and self.askY then
-                Fonts.printOutlined(Fonts.get(3), self.askText or "누구와 상대하시겠습니까?", w * 0.5, self.askY, "center",
+                local ask = self.askText or "누구와 상대하시겠습니까?"
+                local af = 3
+                while af > 1 and Fonts.get(af):getWidth(ask) > w - 24 do af = af - 1 end        -- 좁은 화면: 한 줄에 들어가는 크기로
+                Fonts.printOutlined(Fonts.get(af), ask, w * 0.5, self.askY, "center",
                     { 1, 1, 1, 1 }, { 0.10, 0.17, 0.12, 1 }, 2)
                 for _, d in ipairs(self.aiDescs or {}) do                    -- 상대 설명 (\n 줄바꿈)
                     local i = 0
