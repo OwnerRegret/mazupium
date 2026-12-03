@@ -28,14 +28,17 @@ function V.layout(game, w, h, PX)
     local C = Config.victory
     local flower = game.flowers[game.winner]
     if not flower then return nil end
-    local cx = w - 24 - V.panelW(w) / 2
+    local port = h > w * 1.15
+    local cx = port and (w / 2) or (w - 24 - V.panelW(w) / 2)
     local nf = Fonts.getArt(1)
     local nameW, nameH = nf:getWidth(flower.name) * PX, nf:getHeight() * PX
     local sent = V.josa(flower.name) .. " 먼저 피었습니다."
-    local sf = Fonts.get(C.sentenceScale)
+    local sc = C.sentenceScale
+    local sf = Fonts.get(sc)
+    while sc > 1 and nameW + sf:getWidth(sent) > w - 24 do sc = sc - 1; sf = Fonts.get(sc) end     -- 좁은 화면: 한 줄에 들어가게
     local sentW = sf:getWidth(sent)
     local x1 = math.floor(cx - (nameW + sentW) / 2)
-    local y1 = math.floor(h * C.lineY)
+    local y1 = math.floor(h * (port and 0.60 or C.lineY))
     local turnText = "TURN " .. game.turnCount
     local tW = nf:getWidth(turnText) * PX
     local bf = Fonts.get(2)

@@ -926,8 +926,17 @@ function Game.new(geo)
                 if pin.mode == "home" then
                     -- 두 핀 모두 보드 왼쪽 조금 아래 (빨강이 왼쪽, 파랑이 오른쪽에 나란히). pinFlip: 튜토리얼은 오른쪽
                     local side = self.pinFlip and 1 or -1
-                    pin.x = L.cx + side * Config.pin.homeX * L.R + ((p == "red") and -0.5 or 0.5) * Config.pin.gap * L.R
-                    pin.y = L.cy + Config.pin.homeY * L.R
+                    local sw, sh = love.graphics.getDimensions()
+                    if sh > sw * 1.15 then
+                        -- 세로 화면: 보드 옆엔 자리가 없어서 보드 위 하늘 쪽, 오른쪽 절반에 나란히 (왼쪽 위엔 이름표)
+                        local top = L.cy
+                        for _, d in pairs(self.geo.discs) do local _, dy = self.geo:toScreen(d.x, d.y, L); top = math.min(top, dy - L.R) end
+                        pin.x = sw * ((p == "red") and 0.56 or 0.84)
+                        pin.y = top - 4 * (L.PX or 3) - 2 * 26 - 14
+                    else
+                        pin.x = L.cx + side * Config.pin.homeX * L.R + ((p == "red") and -0.5 or 0.5) * Config.pin.gap * L.R
+                        pin.y = L.cy + Config.pin.homeY * L.R
+                    end
                 elseif pin.mode == "placed" then
                     local d = self.geo.discs[pin.disc]
                     pin.x, pin.y = self.geo:toScreen(d.x, d.y, L)

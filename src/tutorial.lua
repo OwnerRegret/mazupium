@@ -449,6 +449,11 @@ function Tutorial.new(geo, actions, opts)
     end
 
     function self:update(dt, mx, my)
+        do   -- 세로 화면: 말풍선이 떠 있는 동안 보드를 위로 (말풍선이 가로로 넓게 보드 아래에 깔림)
+            local sw, sh = love.graphics.getDimensions()
+            local want = (sh > sw * 1.15 and self.cur and not (self.cur.kind == "end" and not self.cur.noVictory)) and 1 or 0
+            game.coachLift = (game.coachLift or 0) + (want - (game.coachLift or 0)) * math.min(1, dt * 6)
+        end
         local L = actions.layout(game)
         self.t = self.t + dt
         self.cloverT = math.min(1, self.cloverT + dt / 0.5)
@@ -624,6 +629,7 @@ function Tutorial.new(geo, actions, opts)
         if atEnd then x0 = 16 + 36 * PX + 8 end                    -- 꽃이 핀 뒤: 클로버 오른쪽 아래, 가로로 넓게 (왼쪽 꼬리 자리 4도트 + 여유)
         local bw = math.max(200, math.floor((L.cx - 1.95 * L.R - 14 - x0) / PX) * PX)      -- 도트 배수 (찌그러짐 방지)
         if atEnd then bw = math.max(300, math.floor((w * 0.58 - x0) / PX) * PX) end
+        if h > w * 1.15 and not atEnd then bw = math.floor((w - 32) / PX) * PX end       -- 세로 화면: 가로로 넓게 (보드는 위로 올라감)
         local txt = s and (self.fb or (type(s.text) == "function" and s.text() or s.text)) or ""
         local lines = wrapRich(Fonts.get(2), txt, bw - 2 * PADX)
         local lh = 38                                              -- 줄 간격 (글자 24 + 여유)

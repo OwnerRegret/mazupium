@@ -317,6 +317,7 @@ function CoachUI.new(game, geo, actions)
         end
         local bw = math.max(220, math.floor((L.cx - 1.95 * L.R - 14 - 16) / PX) * PX)
         local bottom = h - 8 - 44 - 8 - 32 * PX - 4 * PX
+        if h > w * 1.15 then bw = math.floor((w - 32) / PX) * PX end     -- 세로 화면: 가로로 넓게 (보드는 위로 올라감)
         return L, bw, bottom, 16, false
     end
 
@@ -339,6 +340,14 @@ function CoachUI.new(game, geo, actions)
         end
         local cur = bottom
         local topLimit = 130
+        if h > w * 1.15 then       -- 세로 화면: 말풍선이 있으면 보드를 위로 올리고, 말풍선은 그 아래에만 쌓임
+            local want = (#self.feed > 0 or #self.queue > 0) and 1 or 0
+            game.coachLift = (game.coachLift or 0) + (want - (game.coachLift or 0)) * math.min(1, dt * 6)
+            local Lb = self.actions.layout(game)
+            local lowest = Lb.cy
+            for _, d in pairs(game.geo.discs) do local _, dy = game.geo:toScreen(d.x, d.y, Lb); lowest = math.max(lowest, dy + Lb.R) end
+            topLimit = math.max(130, math.floor(lowest + 8))
+        else game.coachLift = 0 end
         local wouldOk = self:canWould()
         local lastMy, wouldBub
         for i = #self.feed, 1, -1 do if self.feed[i].kind == "my" then lastMy = self.feed[i]; break end end

@@ -50,10 +50,15 @@ local function computeLayout(g)
     local slide = g and g:getVictorySlide() or 0     -- 승리 후 보드를 왼쪽으로 이동
     local leftCx = (w - require("src.victory").panelW(w) - 24) * 0.5
     local cx = w * 0.5 + (leftCx - w * 0.5) * slide
+    local portrait = h > w * 1.15
+    if portrait then cx = w * 0.5 end            -- 세로 화면: 승리하면 보드는 위로, 멘트는 아래로
     -- 중심을 도트 한가운데에 맞춤 (도트 그림과 마우스 판정이 정확히 일치)
     local function snap(v) return (math.floor(v / P) + 0.5) * P end
     local intro = g and g:getIntroOffset() or 0      -- 시작할 때 보드가 아래에서 올라옴
-    return { w = w, h = h, cx = snap(cx), cy = snap(B.topMargin + playH * 0.5 + intro * h), R = R, PX = P }
+    local cy = B.topMargin + playH * 0.5 + intro * h
+    if portrait then cy = cy + (h * 0.34 - cy) * slide end
+    if portrait and g and (g.coachLift or 0) > 0 then cy = cy + (h * 0.36 - cy) * g.coachLift end
+    return { w = w, h = h, cx = snap(cx), cy = snap(cy), R = R, PX = P }
 end
 
 -- 꽃 선택 창으로: 직전 판의 꽃이 이미 꽂혀 있게

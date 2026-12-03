@@ -73,13 +73,14 @@ function Garden.new()
         local sw, sh = love.graphics.getDimensions()
         if sh > sw * 1.15 then Pixel.setScale(Pixel.uiScale(sw, sh), sw, sh) end      -- 세로: 꽃밭은 보드보다 작은 배율
         local w, h = Pixel.w, Pixel.h
+        self.extraLift = (h > w * 1.15) and 26 or 0       -- 세로 화면은 바구니·물뿌리개를 더 위로
         local n = #Flowers.list
         local sp = (w * C.arcRx) * math.rad(C.arcSpread) / n * math.cos(math.rad(C.arcSpread) / 2)   -- 부채꼴 가장자리의 꽃 간격(도트)
         if h > w * 1.15 then           -- 세로 화면: 2줄 x 6칸 격자
             local cols = 6
             return { w = w, h = h, sp = w / cols, n = n, portrait = true, cols = cols,
                      rootY = math.floor(h * 0.44), rowGap = math.floor(h * 0.19), bw = 44, bh = 30,
-                     basketTop = h - 30 - C.basketLift }
+                     basketTop = h - 30 - C.basketLift - 26 }
         end
         local bw, bh = 44, 30          -- 바구니 몸통(그림은 위 10도트 손잡이 포함 44x40)
         return { w = w, h = h, sp = sp, n = n, x0 = (w - sp * n) / 2,
@@ -113,7 +114,7 @@ function Garden.new()
     function self:sinkOffset()
         local off = self.pullDisp or 0
         if self.leave then
-            off = off + smooth((self.leave.t - C.sinkDelay) / C.sinkTime) * (30 + C.basketLift + 8)
+            off = off + smooth((self.leave.t - C.sinkDelay) / C.sinkTime) * (30 + C.basketLift + 8 + (self.extraLift or 0))
         end
         return off
     end
@@ -277,6 +278,7 @@ function Garden.new()
     end
 
     function self:mousemoved(x, y)
+        self:layout()          -- 세로 화면: 꽃밭 배율로 되돌려 둠 (안 하면 끄는 꽃이 손가락과 다른 곳에 그려짐)
         if self.bdrag then
             local raw = (y - self.bdrag.gy) / Pixel.PX
             local T = C.pullThreshold

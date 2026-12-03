@@ -217,50 +217,56 @@ function Title.new(actions)
             elseif self.mode == "stages" then
                 -- 기본기 스테이지: 4개씩 두 줄. 끝낸 스테이지는 초록 + [완료], 버튼 아래에 한두 줄 설명
                 y = y + 44
-                local cols = 4
-                local bw = math.min(280, math.floor((w - 80 - gap * (cols - 1)) / cols))
+                local port = h > w * 1.15            -- 세로 화면: 한 줄로 쭉 (설명 글은 생략)
+                local cols = port and 1 or 4
+                local bw = port and math.min(320, w - 40) or math.min(280, math.floor((w - 80 - gap * (cols - 1)) / cols))
                 local total = bw * cols + gap * (cols - 1)
-                local cellH = 50 + 8 + 2 * 18 + 12
+                local bh = port and 44 or 50
+                local cellH = port and (bh + 8) or (50 + 8 + 2 * 18 + 12)
                 for i, l in ipairs(Lessons.list) do
                     local cx = math.floor(w / 2 - total / 2 + ((i - 1) % cols) * (bw + gap))
                     local cy = y + math.floor((i - 1) / cols) * cellH
                     local done = Lessons.isDone(Records, l.id)
-                    add(i .. ". " .. l.name, cx, cy, bw, 50, function() if self.actions.learnStage then self.actions.learnStage(i) end end,
+                    add(i .. ". " .. l.name, cx, cy, bw, bh, function() if self.actions.learnStage then self.actions.learnStage(i) end end,
                         done and { green = true } or nil)
-                    self.aiDescs[#self.aiDescs + 1] = { text = l.desc, x = cx + bw / 2, y = cy + 58 }
+                    if not port then self.aiDescs[#self.aiDescs + 1] = { text = l.desc, x = cx + bw / 2, y = cy + 58 } end
                 end
-                by = y + 2 * cellH + 4
+                by = y + math.ceil(#Lessons.list / cols) * cellH + 4
                 self.askText = "어떤 연습을 해 볼까요?"
             elseif self.mode == "advstages" then
                 -- 심화 스테이지: 5개씩 두 줄 (실전 국면 문제 모음)
                 y = y + 44
-                local cols = 5
-                local bw = math.min(280, math.floor((w - 80 - gap * (cols - 1)) / cols))
+                local port = h > w * 1.15
+                local cols = port and 1 or 5
+                local bw = port and math.min(320, w - 40) or math.min(280, math.floor((w - 80 - gap * (cols - 1)) / cols))
                 local total = bw * cols + gap * (cols - 1)
-                local cellH = 50 + 8 + 2 * 18 + 12
+                local bh = port and 44 or 50
+                local cellH = port and (bh + 8) or (50 + 8 + 2 * 18 + 12)
                 for i, l in ipairs(Lessons.advList) do
                     local cx = math.floor(w / 2 - total / 2 + ((i - 1) % cols) * (bw + gap))
                     local cy = y + math.floor((i - 1) / cols) * cellH
                     local done = Lessons.isDone(Records, l.id)
-                    add(i .. ". " .. l.name, cx, cy, bw, 50, function() if self.actions.learnAdv then self.actions.learnAdv(l.id) end end,
+                    add(i .. ". " .. l.name, cx, cy, bw, bh, function() if self.actions.learnAdv then self.actions.learnAdv(l.id) end end,
                         done and { green = true } or nil)
-                    self.aiDescs[#self.aiDescs + 1] = { text = l.desc, x = cx + bw / 2, y = cy + 58 }
+                    if not port then self.aiDescs[#self.aiDescs + 1] = { text = l.desc, x = cx + bw / 2, y = cy + 58 } end
                 end
                 by = y + math.ceil(#Lessons.advList / cols) * cellH + 4
                 self.askText = "어떤 심화 연습을 해 볼까요?"
             else
                 -- 상대 6명: 3개씩 두 줄, 버튼 아래에 한두 줄 설명
-                local cols = 3
-                local bw = math.min(300, math.floor((w - 80 - gap * (cols - 1)) / cols))
+                local port = h > w * 1.15
+                local cols = port and 1 or 3
+                local bw = port and math.min(320, w - 40) or math.min(300, math.floor((w - 80 - gap * (cols - 1)) / cols))
                 local total = bw * cols + gap * (cols - 1)
-                local cellH = 50 + 8 + 2 * 18 + 12
+                local bh = port and 44 or 50
+                local cellH = port and (bh + 8) or (50 + 8 + 2 * 18 + 12)
                 for i, it in ipairs(row) do
                     local cx = math.floor(w / 2 - total / 2 + ((i - 1) % cols) * (bw + gap))
                     local cy = y + math.floor((i - 1) / cols) * cellH
-                    add(it[1], cx, cy, bw, 50, it[2], it[3] and { green = true } or nil)
-                    self.aiDescs[#self.aiDescs + 1] = { text = AI.LEVELS[i].desc, x = cx + bw / 2, y = cy + 58 }
+                    add(it[1], cx, cy, bw, bh, it[2], it[3] and { green = true } or nil)
+                    if not port then self.aiDescs[#self.aiDescs + 1] = { text = AI.LEVELS[i].desc, x = cx + bw / 2, y = cy + 58 } end
                 end
-                by = y + 2 * cellH + 4
+                by = y + math.ceil(#row / cols) * cellH + 4
             end
             if by then
                 add("뒤로", w * 0.5 - 120, by, 240, B.h, function()

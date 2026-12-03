@@ -1118,7 +1118,9 @@ function Renderer.new(geo)
     -- 핀 안내 글자 (화면 좌표, 캔버스 밖)
     function self:drawOverlay(game, L)
         if game.state == "gameover" or game.viewIdx then return end
-        local font = Fonts.get(Config.pin.textScale or 2)
+        local sw, sh = love.graphics.getDimensions()
+        local port = sh > sw * 1.15
+        local font = Fonts.get(port and 1 or (Config.pin.textScale or 2))
         local gap = font:getHeight() + 6
         for _, p in ipairs({ "red", "blue" }) do
             local pin = game.pins[p]
@@ -1128,7 +1130,7 @@ function Renderer.new(geo)
                 if pin.mode == "home" then
                     Fonts.printOutlined(font, "꽃 피우기 핀", pin.x, y0, "center",
                         { 0.95, 0.97, 1, usable and 1 or 0.5 }, { 0.03, 0.05, 0.04, usable and 1 or 0.5 }, 2)
-                    Fonts.printOutlined(font, usable and "원판 중앙으로 끌어가세요" or "상대 차례에는 못 꽂아요", pin.x, y0 + gap, "center",
+                    Fonts.printOutlined(font, usable and (port and "원판 중앙으로" or "원판 중앙으로 끌어가세요") or (port and "상대 차례예요" or "상대 차례에는 못 꽂아요"), pin.x, y0 + gap, "center",
                         { 0.8, 0.85, 0.8, usable and 1 or 0.5 }, { 0.03, 0.05, 0.04, usable and 1 or 0.5 }, 2)
                 elseif pin.mode == "placed" then
                     Fonts.printOutlined(font, "Enter 또는 클릭!", pin.x, y0, "center",
