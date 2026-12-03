@@ -11,6 +11,7 @@ love.timer = { getTime = function() return 1.0 end }
 package.loaded["src.assets"] = { img = function(rel) return { getWidth = function() return 24 end, getHeight = function() return 32 end } end }
 package.loaded["src.fonts"] = { get = function() return { getHeight = function() return 14 end, getWidth = function() return 10 end } end,
     print = noop, printAligned = noop, printOutlined = noop, printCentered = noop }
+package.loaded["src.flowers"] = { draw = function() end, borderColor = function() return {1,1,1} end }
 package.loaded["src.widgets"] = { wrap = function(f, s, w) return { s } end, panel = noop, palette = { text = {1,1,1}, textMuted = {1,1,1} }, inRect = function() return false end }
 local Game = require("src.game")
 local WUI = require("src.warehouse_ui")
@@ -36,6 +37,8 @@ for _, dims in ipairs({ { 1080, 2222 }, { 1280, 720 } }) do
     assert(n == 3, "도구 버튼 3개: " .. n)
     for _, b in ipairs(btns) do if b.tool then assert(b.x >= 0 and b.x + b.w <= w and b.y >= 0, "화면 안: " .. b.tool .. " " .. b.x .. "," .. b.y .. " " .. w .. "x" .. h) end end
     g.tools.fork = true; WUI.draw(ui, g, w, h, 300, 300)
+    g.currentPlayer = 'blue'; WUI.draw(ui, g, w, h, 300, 300); love.timer.getTime = function() return 1.3 end; WUI.draw(ui, g, w, h, 300, 300)   -- 턴 바뀜: 두 줄이 돎
+    g.currentPlayer = 'red'
     ui.whHelp = true; btns = {}; WUI.build(ui, g, w, h, Lyt, btns); WUI.drawHelp(ui, g, w, h)
     assert(btns[1].id == "wh_help_bg")
     print(w .. "x" .. h .. " ok", calls)

@@ -64,10 +64,7 @@ function WUI.layout(game, w, h, L)
     -- 기력: 왼쪽 아래
     lay.ke = math.max(2, PX - 1)
     lay.ew, lay.eh = 16 * lay.ke, 22 * lay.ke
-    lay.energy = {}
-    for i = 1, WH.CAP do
-        lay.energy[i] = { cx = 16 + lay.ew / 2 + (i - 1) * (lay.ew + 4 * lay.ke), cy = h - 14 - lay.eh / 2 }
-    end
+    lay.energyY = h - 14 - lay.eh / 2
     -- 문: 보드 가운데
     lay.kd = math.max(1, math.min(PX, math.floor(w * 0.72 / 64)))
     lay.door = { cx = L.cx, cy = L.cy }
@@ -114,25 +111,63 @@ function WUI.build(ui, game, w, h, L, btns)
     end
 end
 
--- 기력 아이콘 그리기: 채운 것 / 빈 것. glowN = 오른쪽부터 반짝일 채운 아이콘 수
-local function drawEnergy(st, game, alpha)
+-- 기력: 꽃 이름처럼 두 줄. 지금 차례 쪽이 앞(크게, 아래), 상대 쪽이 뒤(작고 어둡게, 위). 턴이 바뀔 때마다 빙 돌며 자리를 바꿈
+local function drawEnergyRow(st, game, p, phi, alpha)
     local lay = st.lay
-    local e = game.energy[st.viewer] or 0
+    local N = Config.flowerName
+    local ke, ew, eh = lay.ke, lay.ew, lay.eh
+    local ratio = N.backScale / N.scale
+    local gap = 6
+    local yF = lay.energyY                                    -- 앞줄 중심
+    local yB = yF - (eh * (1 + ratio) / 2 + gap)             -- 뒷줄 중심
+    local cy = (yF + yB) / 2
+    local x0 = 16
+    local x = x0 + N.swing * lay.ke * 0.5 * math.sin(phi)
+    local y = cy + (yF - cy) * math.cos(phi) - N.orbitH * lay.ke * 0.5 * math.sin(phi)
+    local depth = (math.cos(phi) + 1) * 0.5
+    local sc = ratio + (1 - ratio) * depth
+    local dim = N.backDim + (1 - N.backDim) * depth
+    local al = (N.backAlpha + (1 - N.backAlpha) * depth) * alpha
+    local e = game.energy[p] or 0
+    local isCur = (p == game.currentPlayer)
     local armed = game:toolsCost()
-    local hov = st.hoverCost or 0
-    local glowN = (st.viewer == game.currentPlayer) and math.max(armed, hov) or 0
+    local glowN = (isCur and st.viewer == game.currentPlayer) and math.max(armed, st.hoverCost or 0) or 0
     glowN = math.min(glowN, e)
     local pulse = 0.5 + 0.5 * math.sin(love.timer.getTime() * 2.2)       -- 천천히
     local full, empty, glow = img("energy_full.png"), img("energy_empty.png"), img("energy_glow.png")
+    local tint = { dim, dim, dim }
     for i = 1, WH.CAP do
-        local pos = lay.energy[i]
+        local cx = x + sc * (ew / 2 + (i - 1) * (ew + 4 * ke))
         local filled = i <= e
-        local isGlow = filled and (i > e - glowN)
-        if isGlow then
-            drawImg(glow, pos.cx, pos.cy, lay.ke * 1.45, alpha * (0.35 + 0.65 * pulse))
+        if filled and i > e - glowN then
+            drawImg(glow, cx, y, ke * sc * 1.45, al * (0.35 + 0.65 * pulse))
         end
-        drawImg(filled and full or empty, pos.cx, pos.cy, lay.ke, alpha)
+        drawImg(filled and full or empty, cx, y, ke * sc, al, tint)
     end
+    -- 줄 끝에 이 줄의 꽃 (누구 기력인지)
+    local fl = game.flowers[p]
+    if fl then
+        local fx = x + sc * (WH.CAP * (ew + 4 * ke) + 2 * ke)
+        love.graphics.setColor(1, 1, 1, al)
+        require("src.flowers").draw(fl, "icon", math.floor(fx + 6 * ke * sc), math.floor(y), math.max(1, math.floor(ke * sc * 0.6)), al)
+    end
+    return depth
+end
+
+local function drawEnergy(st, game, alpha)
+    local front = game.currentPlayer
+    local back = (front == "red") and "blue" or "red"
+    local now = love.timer.getTime()
+    if st.lastFront ~= nil and st.lastFront ~= front and game.state ~= "gameover" then st.orbitStart = now end
+    st.lastFront = front
+    local T = Config.flowerName.duration
+    local u = st.orbitStart and math.min(1, (now - st.orbitStart) / T) or 1
+    local e = u * u * (3 - 2 * u)
+    local items
+    if u < 1 then items = { { p = front, phi = math.pi + math.pi * e }, { p = back, phi = math.pi * e } }
+    else items = { { p = front, phi = 0 }, { p = back, phi = math.pi } } end
+    table.sort(items, function(a, b) return math.cos(a.phi) < math.cos(b.phi) end)          -- 뒤에 있는 줄부터
+    for _, it in ipairs(items) do drawEnergyRow(st, game, it.p, it.phi, alpha) end
 end
 
 -- 도구 아이콘 + 비용 점
