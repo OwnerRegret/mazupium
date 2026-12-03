@@ -110,8 +110,10 @@ function UI.new(geo, actions)
             local items = Settings.items(function()
                 self.settingsOpen = false; if self.actions.config then self.actions.config() end
             end)
-            local top = h * 0.5 - 150
-            local bs, ny = Settings.grid(items, w * 0.5, top, 320, 50, 12)
+            local port = h > w * 1.15              -- 세로 화면: 한 줄로 쭉, 폭도 화면 안에
+            local top = port and h * 0.2 or (h * 0.5 - 150)
+            local sbw = math.min(320, w - 48)
+            local bs, ny = Settings.grid(items, w * 0.5, top, sbw, 50, 12, port)
             local anchor
             for _, b in ipairs(bs) do
                 b.font = Fonts.get(2); b.menu = true; btns[#btns + 1] = b
@@ -122,7 +124,8 @@ function UI.new(geo, actions)
                 onClick = function() Settings.dropOpen = false; self.settingsOpen = false end }
             for _, d in ipairs(Settings.dropdown(anchor, Fonts.get(2))) do btns[#btns + 1] = d end
             -- 창 밖 클릭도 막음 (보드에 말이 놓이지 않게)
-            rects[#rects + 1] = { x = w * 0.5 - 340, y = top - 70, w = 680, h = ny + 70 - top + 70 }
+            local spw = port and (sbw + 40) or 680
+            rects[#rects + 1] = { x = w * 0.5 - spw / 2, y = top - 70, w = spw, h = ny + 70 - top + 70 }
             self.settingsTitleY = top - 56
         end
 

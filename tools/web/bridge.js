@@ -17,6 +17,83 @@
     catch (e) { console.error('toLua 실패', e); }
   }
 
+  // ---- 안내 문구(DOM): 전체화면 안에서도 보이도록 문서 맨 위에 둠
+  function domToast(msg) {
+    var d = document.createElement('div');
+    d.style.cssText = 'position:fixed;left:50%;bottom:14%;transform:translateX(-50%);max-width:88vw;background:rgba(20,32,26,.94);color:#f3f0dc;padding:12px 16px;border-radius:8px;font:15px/1.4 sans-serif;z-index:30;text-align:center';
+    d.textContent = msg; document.body.appendChild(d);
+    setTimeout(function () { d.remove(); }, 4200);
+  }
+  // ---- 전체화면: 캔버스가 아니라 문서 전체를 전체화면으로 (그래야 입력창 같은 겹침이 전체화면에서도 보임)
+  function toggleFullscreen() {
+    var d = document, el = d.documentElement;
+    if (d.fullscreenElement || d.webkitFullscreenElement) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
+    var rq = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!rq) { domToast('이 브라우저는 전체화면을 지원하지 않아요. 아이폰은 공유 → 홈 화면에 추가로 열면 주소창 없이 쓸 수 있어요.'); return; }
+    try {
+      var p = rq.call(el, { navigationUI: 'hide' });
+      if (p && p.catch) p.catch(function (e) { domToast('전체화면을 켜지 못했어요: ' + (e && e.message || e)); });
+    } catch (e) { domToast('전체화면을 켜지 못했어요.'); }
+  }
+  // ---- 게임 종료: 브라우저는 스스로 연 탭만 닫을 수 있어서, 안 닫히면 종료 화면을 보여 줌
+  function quitGame() {
+    try { if (ws) ws.close(); } catch (e) {}
+    try { if (Module.pauseMainLoop) Module.pauseMainLoop(); } catch (e) {}
+    try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
+    try { window.close(); } catch (e) {}
+    setTimeout(function () {
+      document.body.innerHTML = '<div style="position:fixed;inset:0;background:#14201a;color:#f3f0dc;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font:18px sans-serif;text-align:center;padding:24px">' +
+        '<div>게임을 종료했어요.<br>이 탭은 닫으셔도 됩니다.</div>' +
+        '<button onclick="location.reload()" style="font-size:17px;padding:10px 24px;background:#5aa05a;color:#fff;border:0;border-radius:6px">다시 시작</button></div>';
+    }, 200);
+  }
+
+  // ---- 게임 안 입력칸: 화면에 그려진 입력칸을 누르면(그 터치 안에서) 보이지 않는 입력창에 초점을 줘서 키보드를 띄움
+  //   키 입력이 게임(SDL)에 새지 않도록 보이지 않는 iframe 안에 입력창을 둠. 글자는 입력될 때마다 Lua 로 보내고 Lua 가 그림.
+  var tf = { frame: null, input: null, fields: [], id: null, typing: false };
+  function ensureTf() {
+    if (tf.frame) return;
+    var f = document.createElement('iframe');
+    f.style.cssText = 'position:fixed;left:0;top:0;width:40px;height:24px;border:0;opacity:0.02;z-index:2;pointer-events:none';
+    f.srcdoc = '<html><body style="margin:0"><input id="t" style="width:36px;height:20px;font-size:16px;border:0;padding:0" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><script>' +
+      'var t=document.getElementById("t");function m(k){parent.postMessage({mazuTf:1,k:k,text:t.value},"*")}' +
+      't.addEventListener("input",function(){m("input")});' +
+      't.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();m("enter")}else if(e.key==="Escape"){e.preventDefault();m("esc")}});' +
+      't.addEventListener("blur",function(){m("blur")});<\/script></body></html>';
+    document.body.appendChild(f); tf.frame = f;
+  }
+  function tfInput() { try { return tf.frame.contentWindow.document.getElementById('t'); } catch (e) { return null; } }
+  function tfFocus(fld) {
+    ensureTf();
+    var i = tfInput();
+    if (!i) { setTimeout(function () { tfFocus(fld); }, 80); return; }     // iframe 이 아직 안 열림
+    tf.id = fld.id; tf.typing = true;
+    i.maxLength = fld.max || 200; i.value = fld.value || '';
+    i.setAttribute('placeholder', fld.hint || '');
+    i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch (e) {}
+    toLua({ t: 'tffocus', id: fld.id });
+  }
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (!d || !d.mazuTf) return;
+    if (d.k === 'blur') { if (tf.typing) { tf.typing = false; toLua({ t: 'tfend', id: tf.id, text: d.text, enter: false, blur: true }); setTimeout(function () { fit(); }, 120); } }
+    else if (d.k === 'input') toLua({ t: 'tf', id: tf.id, text: d.text });
+    else if (d.k === 'enter') toLua({ t: 'tfend', id: tf.id, text: d.text, enter: true });
+    else if (d.k === 'esc') { var i = tfInput(); if (i) i.blur(); }
+  });
+  // 화면 터치/클릭 위치가 등록된 입력칸 안이면 그 자리에서 초점 (Lua 가 칸 위치를 게임 픽셀 좌표로 알려 줌)
+  function onTap(e) {
+    if (!tf.fields.length) return;
+    var cv = document.getElementById('canvas'); if (!cv) return;
+    var r = cv.getBoundingClientRect();
+    var gx = (e.clientX - r.left) / r.width * cv.width, gy = (e.clientY - r.top) / r.height * cv.height;
+    for (var k = tf.fields.length - 1; k >= 0; k--) {
+      var f = tf.fields[k];
+      if (gx >= f.x && gx <= f.x + f.w && gy >= f.y && gy <= f.y + f.h) { tfFocus(f); return; }
+    }
+  }
+  document.addEventListener('pointerup', onTap, true);
+
   // ---- 입력 창(iframe): 한글 입력·붙여넣기를 브라우저가 직접 처리하도록. 게임 키 입력과 섞이지 않게 iframe 으로 격리
   var promptBox = null;
   function closePrompt() { if (promptBox) { promptBox.remove(); promptBox = null; } window.focus(); }
@@ -130,14 +207,15 @@
     lastSize = { t: 'resize', w: bw, h: bh };
     if (luaReady && !quiet) toLua(lastSize);
   }
-  window.addEventListener('resize', function () { fit(); });
+  window.addEventListener('resize', function () { if (tf.typing) return; fit(); });      // 글자 입력 중엔 키보드가 화면을 줄여도 배치를 그대로 둠
   document.addEventListener('fullscreenchange', function () { setTimeout(fit, 100); });
+  document.addEventListener('webkitfullscreenchange', function () { setTimeout(fit, 100); });
 
   window.MazuBridge = {
     fit: fit,
     fromLua: function (c) {
       switch (c.c) {
-        case 'init': toLua({ t: 'config', server: window.MAZUPIUM_SERVER || '', fullscreen: !!(document.fullscreenEnabled), saved: load('room'), tok: myToken() });
+        case 'init': toLua({ t: 'config', server: window.MAZUPIUM_SERVER || '', fullscreen: !!(document.fullscreenEnabled || document.webkitFullscreenEnabled), saved: load('room'), tok: myToken() });
           luaReady = true; fit(); break;
         case 'connect': connect(c.url); break;
         case 'send': if (ws && ws.readyState === 1) ws.send(JSON.stringify(c.d)); break;
@@ -147,10 +225,11 @@
         case 'copy': copyText(c.text); break;
         case 'open': window.open(c.url, '_blank'); break;
         case 'prompt': openPrompt(c.id, c.title, c.value, c.multi, c.hint); break;
-        case 'fullscreen':
-          var cv = document.getElementById('canvas');
-          if (document.fullscreenElement) document.exitFullscreen(); else if (cv.requestFullscreen) cv.requestFullscreen();
-          break;
+        case 'fullscreen': toggleFullscreen(); break;
+        case 'quit': quitGame(); break;
+        case 'tarm': tf.fields = c.fields || []; break;                     // 지금 화면에 보이는 입력칸 목록(게임 픽셀 좌표)
+        case 'tset': if (tf.typing && tf.id === c.id) { var ti = tfInput(); if (ti && ti.value !== c.value) ti.value = c.value; } break;
+        case 'tblur': { var tb = tfInput(); if (tb && tf.typing) tb.blur(); } break;
       }
     },
   };

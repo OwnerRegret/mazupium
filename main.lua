@@ -412,6 +412,7 @@ function love.wheelmoved(wx, wy)
 end
 
 function love.keypressed(key)
+    if Net.typing() then return end              -- 화면 안 입력칸에 글을 쓰는 중이면 게임 키는 무시
     if title:isOpening() then return end
     if Choice.keypressed(key) then return end
     if key == "f2" then           -- 어디서든 세부 설정 창을 겹쳐 열고 닫기 (뒤 화면에 바로 반영)

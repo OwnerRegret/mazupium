@@ -46,6 +46,31 @@ function Net.prompt(title, value, multi, hint, cb)
     Net.cmd({ c = "prompt", id = id, title = title, value = value or "", multi = multi and true or false, hint = hint or "" })
 end
 
+-- 게임 안 입력칸: 화면에 그린 입력칸의 위치(게임 픽셀)를 브라우저에 알려 두면, 그 칸을 눌렀을 때 키보드가 뜨고
+-- 입력되는 글자가 Net.tfBind 로 묶어 둔 함수로 들어옴. (이름·방 이름·코드·채팅 모두 이걸 씀)
+Net.tfNow, Net.tfSig, Net.tfBinds, Net.tfFocusId = {}, "", {}, nil
+function Net.tfReg(id, x, y, w, h, value, max, hint)       -- 그릴 때마다 호출
+    Net.tfNow[id] = { id = id, x = math.floor(x), y = math.floor(y), w = math.floor(w), h = math.floor(h), value = value or "", max = max or 40, hint = hint or "" }
+end
+function Net.tfBind(id, onChange, onEnd, onFocus) Net.tfBinds[id] = { change = onChange, done = onEnd, focus = onFocus } end
+function Net.tfSet(id, value) Net.cmd({ c = "tset", id = id, value = value }) end
+function Net.tfBlur() Net.cmd({ c = "tblur" }) end
+function Net.typing() return Net.tfFocusId ~= nil end
+local function tfFlush()
+    local list, sig = {}, {}
+    for id, f in pairs(Net.tfNow) do list[#list + 1] = f end
+    table.sort(list, function(a, b) return a.id < b.id end)
+    for _, f in ipairs(list) do sig[#sig + 1] = table.concat({ f.id, f.x, f.y, f.w, f.h, f.value, f.max }, "|") end
+    sig = table.concat(sig, ";")
+    Net.tfNow = {}
+    if sig ~= Net.tfSig then Net.tfSig = sig; Net.cmd({ c = "tarm", fields = list }) end
+end
+
+-- 게임 종료: 웹은 탭을 닫으려 시도하고 안 닫히면 종료 화면을 보여 줌
+function Net.quit()
+    if Net.web then Net.cmd({ c = "quit" }) else love.event.quit() end
+end
+
 -- 일: 이름 → 함수 (여러 화면이 필요할 때 붙였다 뗌)
 function Net.on(name, fn) Net.handlers[name] = fn end
 
@@ -66,6 +91,18 @@ local function dispatch(m)
             if h2 then h2(inner) end
         end
         return
+    elseif t == "tffocus" then
+        Net.tfFocusId = m.id
+        local b = Net.tfBinds[m.id]; if b and b.focus then b.focus() end
+        return
+    elseif t == "tf" then
+        local b = Net.tfBinds[m.id]; if b and b.change then b.change(m.text or "") end
+        return
+    elseif t == "tfend" then
+        if Net.tfFocusId == m.id then Net.tfFocusId = nil end
+        local b = Net.tfBinds[m.id]; if b and b.done then b.done(m.text or "", m.enter and true or false) end
+        if m.enter then Net.tfBlur() end                 -- 엔터로 끝내면 키보드도 내림
+        return
     elseif t == "paste" then
         if Net.onPaste then Net.onPaste(m.text or "") end
         return
@@ -79,6 +116,7 @@ local function num(name) return tonumber(name:match("^in_(%d+)%.txt$")) end
 
 function Net.update()
     if not Net.web then return end
+    tfFlush()
     local items = love.filesystem.getDirectoryItems("net")
     local files = {}
     for _, f in ipairs(items) do local n = num(f); if n then files[#files + 1] = { n = n, f = f } end end

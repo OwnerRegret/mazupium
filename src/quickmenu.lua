@@ -108,7 +108,7 @@ function QM.new(actions)
                 { "설정", function() close(); self.settingsOpen = true end },
                 { "세부 설정", function() close(); if self.actions.config then self.actions.config() end end },
                 { "타이틀로", function() close(); if self.actions.title then self.actions.title() end end },
-                { "게임 종료", function() love.event.quit() end },
+                { "게임 종료", function() require("src.net").quit() end },
             }) do
                 b[#b + 1] = { label = it[1], font = mf, x = x, y = y, w = M.width, h = M.itemH, onClick = it[2] }
                 y = y + M.itemH + M.itemGap
@@ -119,8 +119,10 @@ function QM.new(actions)
             local items = Settings.items(function()
                 self.settingsOpen = false; if self.actions.config then self.actions.config() end
             end)
-            local top = h * 0.5 - 150
-            local bs, ny = Settings.grid(items, w * 0.5, top, 320, 50, 12)
+            local port = h > w * 1.15
+            local top = port and h * 0.2 or (h * 0.5 - 150)
+            local bw = math.min(320, w - 48)
+            local bs, ny = Settings.grid(items, w * 0.5, top, bw, 50, 12, port)
             local anchor
             for _, bb in ipairs(bs) do
                 bb.font = Fonts.get(2); b[#b + 1] = bb
@@ -129,7 +131,8 @@ function QM.new(actions)
             b[#b + 1] = { label = "닫기", font = Fonts.get(2), x = w * 0.5 - 110, y = ny + 8, w = 220, h = 50,
                           onClick = function() Settings.dropOpen = false; self.settingsOpen = false end }
             for _, d in ipairs(Settings.dropdown(anchor, Fonts.get(2))) do b[#b + 1] = d end
-            blk[#blk + 1] = { x = w * 0.5 - 340, y = top - 70, w = 680, h = ny + 70 - top + 70, settings = true, titleY = top - 56 }
+            local pw = port and (bw + 40) or 680
+            blk[#blk + 1] = { x = w * 0.5 - pw / 2, y = top - 70, w = pw, h = ny + 70 - top + 70, settings = true, titleY = top - 56 }
         end
         self.buttons, self.blockers = b, blk
     end

@@ -139,17 +139,22 @@ function Settings.items(onConfig)
 end
 
 -- 두 줄(열)로 배치. 반환: 버튼들, 다음 y
-function Settings.grid(items, cx, top, bw, bh, gap)
+function Settings.grid(items, cx, top, bw, bh, gap, single)
     local out = {}
     for i, it in ipairs(items) do
-        local col = (i - 1) % 2
-        local row = math.floor((i - 1) / 2)
         local b = {}
         for k, v in pairs(it) do b[k] = v end
-        b.x = cx + (col == 0 and (-bw - gap / 2) or (gap / 2)); b.y = top + row * (bh + gap); b.w = bw; b.h = bh
+        if single then          -- 세로 화면: 한 줄로 쭉
+            b.x = cx - bw / 2; b.y = top + (i - 1) * (bh + gap)
+        else
+            local col = (i - 1) % 2
+            local row = math.floor((i - 1) / 2)
+            b.x = cx + (col == 0 and (-bw - gap / 2) or (gap / 2)); b.y = top + row * (bh + gap)
+        end
+        b.w = bw; b.h = bh
         out[#out + 1] = b
     end
-    return out, top + math.ceil(#items / 2) * (bh + gap)
+    return out, top + (single and #items or math.ceil(#items / 2)) * (bh + gap)
 end
 
 -- 펼친 화면 목록: 화면 버튼 바로 아래에 세로로. 호출한 쪽이 버튼 목록의 맨 끝에 붙임

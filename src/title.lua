@@ -164,7 +164,7 @@ function Title.new(actions)
                 { "돌아보기", function() self.actions.review() end },
                 { "온라인", function() if self.actions.online then self.actions.online() end end },
                 { "튜토리얼", function() self.actions.tutorial() end },
-                { "게임 종료", function() love.event.quit() end },
+                { "게임 종료", function() require("src.net").quit() end },
             }
             local bh, gap = B.h, B.gap                       -- 작은 창에서는 단추 높이·간격을 줄여 화면 안에 들어오게
             local need = #labels * bh + (#labels - 1) * gap
@@ -272,7 +272,8 @@ function Title.new(actions)
             self.askY = (self.mode == "ai" or self.mode == "stages" or self.mode == "advstages") and (y - 44) or nil
         elseif self.mode == "settings" then
             local items = Settings.items(function() if self.actions.config then self.actions.config() end end)
-            local bs, ny = Settings.grid(items, w * 0.5, h * 0.26, 340, 52, 14)
+            local port = h > w * 1.15
+            local bs, ny = Settings.grid(items, w * 0.5, port and h * 0.2 or h * 0.26, math.min(340, w - 40), 52, 14, port)
             local anchor
             for _, b in ipairs(bs) do
                 add(b.label, b.x, b.y, b.w, b.h, b.onClick, { active = b.active, triangle = b.triangle, open = b.open })

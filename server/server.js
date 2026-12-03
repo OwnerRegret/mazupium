@@ -29,6 +29,8 @@ function originOk(origin) {
   return ORIGINS.some(o => origin === o || (o.startsWith('.') && origin.endsWith(o)) || (o.startsWith('.') && origin === 'https://' + o.slice(1)));
 }
 
+// 방 이름: 앞뒤 공백·제어 문자를 지우고 20글자까지
+function cleanTitle(t) { return String(t == null ? '' : t).replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20); }
 function cleanName(s) {
   s = String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, '').trim();
   return Array.from(s).slice(0, 12).join('') || '정원사';
@@ -164,7 +166,7 @@ const handlers = {
     const code = newCode();
     if (!code) return send(c.ws, { t: 'err', msg: '방을 만들지 못했어요.' });
     const room = { code, host: 0, nextMemberId: 1, members: new Map(), seats: { red: null, blue: null },
-      settings: { rule: 'two', first: 'red', pings: true, start: '', public: false }, playing: false, game: null, chat: [] };
+      settings: { rule: 'two', first: 'red', pings: true, start: '', public: false, title: cleanTitle(m.title) }, playing: false, game: null, chat: [] };
     rooms.set(code, room);
     room.host = joinRoom(c, room, m.name);
     sendRoom(room);
@@ -196,7 +198,7 @@ const handlers = {
     for (const r of rooms.values()) {
       if (!r.settings.public || r.members.size >= MAX_MEMBERS) continue;
       const host = r.members.get(r.host);
-      out.push({ code: r.code, host: host ? host.name : '?', n: r.members.size, playing: r.playing,
+      out.push({ code: r.code, title: r.settings.title || '', host: host ? host.name : '?', n: r.members.size, playing: r.playing,
         open: (r.seats.red ? 0 : 1) + (r.seats.blue ? 0 : 1), rule: r.settings.rule });
     }
     out.sort((a, b) => (b.open > 0) - (a.open > 0) || b.n - a.n);
@@ -268,6 +270,7 @@ const handlers = {
     if (v.first === 'red' || v.first === 'blue' || v.first === 'random') s.first = v.first;
     if (typeof v.pings === 'boolean') s.pings = v.pings;
     if (typeof v.public === 'boolean') s.public = v.public;
+    if (typeof v.title === 'string') s.title = cleanTitle(v.title);
     if (typeof v.start === 'string') s.start = v.start.slice(0, MAX_START);
     sendRoom(room);
   },

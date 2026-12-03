@@ -109,6 +109,12 @@ function client(port, name) {
     v.send({ t: 'list' }); await sleep(60);
     const row = v.last('list').rooms.find(r => r.code === h.room.code);
     check('공개 방이 목록에 나옴', row && row.host === '방장' && row.n === 2 && row.open === 2, v.last('list'));
+    h.send({ t: 'settings', settings: { title: '  아침  꽃밭\n' + 'ㄱ'.repeat(30) } }); await sleep(40);
+    check('방 이름은 정리되고 20글자까지', h.room.settings.title === ('아침 꽃밭' + 'ㄱ'.repeat(30)).slice(0, 20), h.room.settings.title);
+    g2.send({ t: 'settings', settings: { title: '남의방' } }); await sleep(40);
+    check('방장이 아니면 방 이름 변경 불가', h.room.settings.title.startsWith('아침'));
+    v.send({ t: 'list' }); await sleep(60);
+    check('목록에 방 이름이 나옴', v.last('list').rooms.find(r => r.code === h.room.code).title.startsWith('아침'));
     g2.send({ t: 'settings', settings: { public: false } }); await sleep(40);
     check('방장이 아니면 공개 설정 불가', h.room.settings.public === true);
     g2.send({ t: 'chat', text: '  안녕하세요\u0007  ' }); await sleep(60);
