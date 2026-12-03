@@ -666,6 +666,25 @@ function Tutorial.new(geo, actions, opts)
             b[#b + 1] = { id = "swap", label = "↻", font = f, x = w - 18 - 48, y = math.max(70, top - 12 - 44), w = 48, h = 44,
                           onClick = function() game:freeSwitchPlayer() end }
         end
+        do  -- 폭이 좁은 세로 화면: 위쪽 버튼 줄이 화면을 넘지 않게 줄여서 오른쪽부터 다시 배치
+            local top, total = {}, 0
+            for _, x in ipairs(b) do if x.y == 14 then top[#top + 1] = x; total = total + x.w + 8 end end
+            if total - 8 > w - 24 then       -- 먼저 이름을 줄이고 글자에 맞는 폭으로
+                local short = { skipch = "건너뛰기", skip = "건너뛰기", free = "자유 F3" }
+                total = 0
+                for _, x in ipairs(top) do
+                    if short[x.id] then x.label = short[x.id] end
+                    if x.y == 14 then x.w = x.font:getWidth(x.label) + 28; total = total + x.w + 8 end
+                end
+                local right = w - 12
+                for _, x in ipairs(top) do if x.y == 14 then x.x = right - x.w; right = x.x - 8 end end
+            end
+            if total - 8 > w - 24 then
+                local k = (w - 24 - 8 * (#top - 1)) / (total - 8 * #top)
+                local right = w - 12
+                for _, x in ipairs(top) do x.w = math.floor(x.w * k); x.x = right - x.w; right = x.x - 8 end
+            end
+        end
         local B = self:bubble(w, h)
         if s and B.shown then
             local ry = B.y + B.h - PADY - 44                          -- 버튼줄

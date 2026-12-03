@@ -178,7 +178,7 @@ function Renderer.new(geo)
         local ink, outl = { 0.98, 0.99, 1.0, 1 }, { 0.10, 0.17, 0.30, 1 }
 
         -- TURN n : 승리하면 멘트 둘째 줄로 이동
-        local t = Config.turnText(A.w, A.h)
+        local t = Config.turnText(A.w, A.h, PX)
         if v > 0 then
             local e = smooth(v)
             local tx, ty = Lv.turn.x / PX, Lv.turn.y / PX

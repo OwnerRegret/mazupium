@@ -47,6 +47,14 @@ for f in ('game.data', 'game.js', 'love.js', 'love.wasm'): shutil.copy(os.path.j
 tpl = open(os.path.join(SRC, 'index.template.html'), encoding='utf-8').read().replace('__MEMORY__', str(MEMORY))
 open(os.path.join(OUT, 'index.html'), 'w', encoding='utf-8').write(tpl)
 for f in ('bridge.js', 'server-config.js'): shutil.copy(os.path.join(SRC, f), OUT)
+# 캐시 우회: 배포할 때마다 주소 뒤에 빌드 번호를 붙여 폰이 옛 game.data/game.js 를 쓰지 않게 함
+import time
+stamp = str(int(time.time()))
+gj = open(os.path.join(OUT, 'game.js'), encoding='utf-8').read().replace("REMOTE_PACKAGE_BASE = 'game.data'", "REMOTE_PACKAGE_BASE = 'game.data?v=" + stamp + "'")
+open(os.path.join(OUT, 'game.js'), 'w', encoding='utf-8').write(gj)
+ix = open(os.path.join(OUT, 'index.html'), encoding='utf-8').read()
+for n in ('game.js', 'love.js', 'bridge.js', 'server-config.js'): ix = ix.replace('src="' + n + '"', 'src="' + n + '?v=' + stamp + '"')
+open(os.path.join(OUT, 'index.html'), 'w', encoding='utf-8').write(ix)
 shutil.rmtree(tmp, ignore_errors=True)
 zp = os.path.join(DIST, 'Mazupium-web.zip')
 with zipfile.ZipFile(zp, 'w', zipfile.ZIP_DEFLATED) as z:

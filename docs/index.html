@@ -17,8 +17,8 @@
 <body>
 <div id="wrap"><canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas></div>
 <div id="loading"><div>마주피움</div><div id="bar"><i id="barfill"></i></div><div id="msg" style="font-size:14px;margin-top:10px;opacity:.7"></div></div>
-<script src="server-config.js"></script>
-<script src="bridge.js"></script>
+<script src="server-config.js?v=1796261824"></script>
+<script src="bridge.js?v=1796261824"></script>
 <script>
   window.addEventListener('keydown', function (e) { if ([32, 37, 38, 39, 40].indexOf(e.keyCode) > -1) e.preventDefault(); }, false);
   window.addEventListener('click', function () { window.focus(); });
@@ -53,7 +53,7 @@
   window.onerror = function () { document.getElementById('msg').textContent = '오류가 났어요. 페이지를 새로고침해 주세요.'; };
   var applicationLoad = function () { Love(Module); };
 </script>
-<script src="game.js"></script>
-<script async src="love.js" onload="applicationLoad(this)"></script>
+<script src="game.js?v=1796261824"></script>
+<script async src="love.js?v=1796261824" onload="applicationLoad(this)"></script>
 </body>
 </html>

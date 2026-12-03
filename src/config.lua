@@ -40,8 +40,8 @@ Config.piece = { style = "plain", scale = 1, shadow = 0.28, dropTime = 0.14, dro
 
 -- 왼쪽 위 "TURN n" (도트 좌표)
 Config.turn = { x = 6, y = 3, scale = 2 }
-function Config.turnText(w, h)
-    if h > w * 1.15 then return { x = 4, y = 2, scale = 1 } end      -- 세로 화면: 작게
+function Config.turnText(w, h, PX)
+    if h > w * 1.15 then return { x = 4, y = math.ceil(64 / (PX or 2)), scale = 1 } end     -- 세로 화면: 작게, 위쪽 메뉴 버튼 줄(도트 y≈30) 아래로
     return Config.turn
 end
 
