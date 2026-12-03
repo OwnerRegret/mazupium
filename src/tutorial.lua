@@ -625,11 +625,12 @@ function Tutorial.new(geo, actions, opts)
         local PX = Pixel.PX
         local L = actions.layout(game)
         local x0 = 16
-        local atEnd = s and s.kind == "end" and not s.noVictory
+        local port = h > w * 1.15
+        local atEnd = s and s.kind == "end" and not s.noVictory and not port       -- 세로 화면은 일반 말풍선처럼 가로로 넓게 (보드 위, 멘트 아래)
         if atEnd then x0 = 16 + 36 * PX + 8 end                    -- 꽃이 핀 뒤: 클로버 오른쪽 아래, 가로로 넓게 (왼쪽 꼬리 자리 4도트 + 여유)
         local bw = math.max(200, math.floor((L.cx - 1.95 * L.R - 14 - x0) / PX) * PX)      -- 도트 배수 (찌그러짐 방지)
         if atEnd then bw = math.max(300, math.floor((w * 0.58 - x0) / PX) * PX) end
-        if h > w * 1.15 and not atEnd then bw = math.floor((w - 32) / PX) * PX end       -- 세로 화면: 가로로 넓게 (보드는 위로 올라감)
+        if port and not atEnd then bw = math.floor((w - 32) / PX) * PX end       -- 세로 화면: 가로로 넓게 (보드는 위로 올라감)
         local txt = s and (self.fb or (type(s.text) == "function" and s.text() or s.text)) or ""
         local lines = wrapRich(Fonts.get(2), txt, bw - 2 * PADX)
         local lh = 38                                              -- 줄 간격 (글자 24 + 여유)
@@ -705,6 +706,11 @@ function Tutorial.new(geo, actions, opts)
                                   x = B.x + PADX + hw + 8, y = ry, w = B.w - 2 * PADX - 48 * 2 - 8 - 10 - hw - 8, h = 44, onClick = function() game:confirmTurn() end }
                 end
             end
+            if h > w * 1.15 and not self.locked and (s.kind == "puzzle" or (s.kind == "action" and (s.allow.cell or s.allow.rotate)))
+               and not (self.failView and not self.failView.back) then      -- 세로(폰) 화면엔 우클릭이 없어서 [되돌리기] 버튼을 위쪽 메뉴 버튼 줄 아래 오른쪽에
+                b[#b + 1] = { id = "undo", label = "되돌리기", font = f, x = w - 12 - 120, y = 66, w = 120, h = 44,
+                              disabled = not (game.pendingCell or game.previewSteps ~= 0), onClick = function() game:resetPreview() end }
+            end
             if s.kind == "action" and s.allow.confirm and not self.locked then
                 local ok = game:canConfirm()
                 b[#b + 1] = { id = "confirm", label = "턴 확정", font = f, green = ok, disabled = not ok,
@@ -717,7 +723,11 @@ function Tutorial.new(geo, actions, opts)
             local L = actions.layout(game)
             Lv = { garden = { x = L.cx - 130, y = L.cy - 80, w = 260 } }
         end
-        if Lv then
+        if Lv and h > w * 1.15 and s.kind == "end" and not s.noVictory and B.shown then      -- 세로 화면: [타이틀로] 하나만, 말풍선 안 버튼 줄에
+            local ry = B.y + B.h - PADY - 44
+            b[#b + 1] = { id = "end3", label = "타이틀로", font = f, green = true, x = B.x + PADX, y = ry, w = B.w - 2 * PADX - 48 * 2 - 8 - 10, h = 44,
+                          onClick = function() actions.exit() end }
+        elseif Lv then
             do
                 local g, bw = Lv.garden, 260
                 local x = g.x + g.w / 2 - bw / 2

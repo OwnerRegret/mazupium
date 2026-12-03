@@ -97,12 +97,19 @@ function Online.new(deps)
         return true
     end
 
+    -- 무료 서버는 한동안 안 쓰면 잠들어서 처음 연결에 15초쯤 걸림: 기다리는 동안 안내
+    local function wakeMsg()
+        if Net.state ~= "connecting" or not Net.connectAt then return nil end
+        local el = math.floor(love.timer.getTime() - Net.connectAt)
+        if el < 15 then return "잠든 서버를 깨우는 중… 약 15초 (" .. el .. "초)" end
+        return "서버가 아직 일어나는 중이에요… 조금만 더 기다려 주세요 (" .. el .. "초)"
+    end
+
     -- ------------------------------------------------------------------ 서버로 보내기
     local function request(action)                 -- 연결이 되어 있으면 바로, 아니면 연결 뒤에
         if Net.state == "open" then Net.send(action); return end
         self.pending = action; self.stage = "connecting"
-        self.msg = "서버에 연결하는 중…"
-        Net.connect()
+        Net.connect(); self.msg = wakeMsg() or "서버에 연결하는 중…"
     end
 
     -- 공개 화원 둘러보기
@@ -487,6 +494,7 @@ function Online.new(deps)
 
     -- ------------------------------------------------------------------ 갱신
     function self:update(dt)
+        if self.stage == "connecting" and Net.state == "connecting" then self.msg = wakeMsg() or self.msg end
         for i = #self.toasts, 1, -1 do
             local t = self.toasts[i]; t.t = t.t + dt
             if t.t > 3.5 then table.remove(self.toasts, i) end
@@ -838,7 +846,7 @@ function Online.new(deps)
                 local m = self.port and 24 or 40
                 local rows = self.rooms
                 if rows and #rows == 0 then G.setColor(P.textMuted); Fonts.printAligned(f, "지금 열려 있는 공개 화원이 없어요. 새 화원을 만들어 [공개]로 바꿔 보세요", E.x + E.w / 2, E.y + 150, "center") end
-                if not rows and not self.msg then G.setColor(P.textMuted); Fonts.printAligned(f, "불러오는 중…", E.x + E.w / 2, E.y + 150, "center") end
+                if not rows and not self.msg then G.setColor(P.textMuted); Fonts.printAligned(f, wakeMsg() or "불러오는 중…", E.x + E.w / 2, E.y + 150, "center") end
                 for i = 1, math.min(5, rows and #rows or 0) do
                     local r = rows[i]
                     local y = E.y + 86 + (i - 1) * 56

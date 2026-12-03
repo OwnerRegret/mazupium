@@ -38,7 +38,7 @@ function V.layout(game, w, h, PX)
     while sc > 1 and nameW + sf:getWidth(sent) > w - 24 do sc = sc - 1; sf = Fonts.get(sc) end     -- 좁은 화면: 한 줄에 들어가게
     local sentW = sf:getWidth(sent)
     local x1 = math.floor(cx - (nameW + sentW) / 2)
-    local y1 = math.floor(h * (port and 0.60 or C.lineY))
+    local y1 = math.floor(h * (port and 0.44 or C.lineY))
     local turnText = "TURN " .. game.turnCount
     local tW = nf:getWidth(turnText) * PX
     local bf = Fonts.get(2)

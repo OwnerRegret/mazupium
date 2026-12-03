@@ -22,7 +22,7 @@ function Net.send(t) Net.cmd({ c = "send", d = t }) end
 function Net.connect()
     if not Net.web then return false end
     if not Net.server or Net.server == "" then Net.state = "error"; Net.errWhy = "서버 주소가 설정되지 않았어요"; return false end
-    Net.state = "connecting"
+    Net.state = "connecting"; Net.connectAt = love.timer.getTime()
     Net.cmd({ c = "connect", url = Net.server })
     return true
 end
@@ -76,7 +76,7 @@ function Net.on(name, fn) Net.handlers[name] = fn end
 
 local function dispatch(m)
     local t = m.t
-    if t == "config" then Net.server = m.server; Net.saved = m.saved; Net.tok = m.tok
+    if t == "config" then Net.touch = m.touch; Net.server = m.server; Net.saved = m.saved; Net.tok = m.tok
     elseif t == "ws_open" then Net.state = "open"
     elseif t == "ws_close" then Net.state = "closed"
     elseif t == "ws_err" then if Net.state ~= "open" then Net.state = "error"; Net.errWhy = m.why end

@@ -931,8 +931,8 @@ function Game.new(geo)
                         -- 세로 화면: 보드 옆엔 자리가 없어서 보드 위 하늘 쪽, 오른쪽 절반에 나란히 (왼쪽 위엔 이름표)
                         local top = L.cy
                         for _, d in pairs(self.geo.discs) do local _, dy = self.geo:toScreen(d.x, d.y, L); top = math.min(top, dy - L.R) end
-                        pin.x = sw * ((p == "red") and 0.56 or 0.84)
-                        pin.y = top - 4 * (L.PX or 3) - 2 * 26 - 14
+                        pin.x = sw * ((p == "red") and 0.86 or 0.72)       -- 보드 위 오른쪽, 바늘 끝이 보드 맨 위에 닿을 듯이 (글자는 왼쪽)
+                        pin.y = top + 2 * (L.PX or 3)
                     else
                         pin.x = L.cx + side * Config.pin.homeX * L.R + ((p == "red") and -0.5 or 0.5) * Config.pin.gap * L.R
                         pin.y = L.cy + Config.pin.homeY * L.R

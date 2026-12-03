@@ -1127,7 +1127,21 @@ function Renderer.new(geo)
             if pin.visible then
                 local usable = game:pinUsable(p)
                 local y0 = pin.y + 4 * Pixel.PX
-                if pin.mode == "home" then
+                if pin.mode == "home" and port then
+                    -- 세로 화면: 가장 왼쪽 핀의 왼쪽에 글자 (보드 위 하늘, 핀과 안 겹침)
+                    local leftmost = true
+                    for _, q in ipairs({ "red", "blue" }) do
+                        local o = game.pins[q]
+                        if q ~= p and o.visible and o.mode == "home" and o.x < pin.x then leftmost = false end
+                    end
+                    if leftmost then
+                        local tx, ty = pin.x - 6 * Pixel.PX, pin.y - Config.pin.headLift * Pixel.PX * 0.5 - gap
+                        Fonts.printOutlined(font, "꽃 피우기 핀", tx, ty, "right",
+                            { 0.95, 0.97, 1, usable and 1 or 0.5 }, { 0.03, 0.05, 0.04, usable and 1 or 0.5 }, 2)
+                        Fonts.printOutlined(font, usable and "원판 중앙으로" or "상대 차례예요", tx, ty + gap, "right",
+                            { 0.8, 0.85, 0.8, usable and 1 or 0.5 }, { 0.03, 0.05, 0.04, usable and 1 or 0.5 }, 2)
+                    end
+                elseif pin.mode == "home" then
                     Fonts.printOutlined(font, "꽃 피우기 핀", pin.x, y0, "center",
                         { 0.95, 0.97, 1, usable and 1 or 0.5 }, { 0.03, 0.05, 0.04, usable and 1 or 0.5 }, 2)
                     Fonts.printOutlined(font, usable and (port and "원판 중앙으로" or "원판 중앙으로 끌어가세요") or (port and "상대 차례예요" or "상대 차례에는 못 꽂아요"), pin.x, y0 + gap, "center",

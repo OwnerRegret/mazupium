@@ -30,8 +30,16 @@ function Title.new(actions)
     local self = { actions = actions, mode = "main", page = 1, buttons = {}, time = 0 }
 
     function self:reset() self.mode = "main"; self.page = 1 end
+    -- 잠깐 뜨는 안내 (돌아보기 버튼 위)
+    function self:notify(text)
+        local y
+        for _, b in ipairs(self.buttons or {}) do if b.label == "돌아보기" then y = b.y end end
+        self.notice = { text = text, t = 0, y = y }
+    end
+
     function self:update(dt)
         self.time = self.time + dt
+        if self.notice then self.notice.t = self.notice.t + dt; if self.notice.t > 2.6 then self.notice = nil end end
         local o = self.opening
         if o then
             o.t = o.t + dt
@@ -397,6 +405,14 @@ function Title.new(actions)
         end
 
         for _, b in ipairs(self.buttons) do W.drawButton(b, mx, my) end
+        local nt = self.notice
+        if nt and self.mode == "main" then
+            local f = Fonts.get(2)
+            local a = math.min(1, (2.6 - nt.t) / 0.5)
+            local tw = f:getWidth(nt.text)
+            local y = (nt.y or h * 0.4) - f:getHeight() - 12 - math.min(10, nt.t * 40)
+            Fonts.printOutlined(f, nt.text, math.floor(w / 2), math.floor(y), "center", { 1, 1, 1, a }, { 0.08, 0.12, 0.10, a }, 2)
+        end
         if self.vs then Fonts.smooth(false); love.graphics.pop() end
     end
 

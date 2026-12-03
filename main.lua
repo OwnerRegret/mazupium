@@ -56,7 +56,7 @@ local function computeLayout(g)
     local function snap(v) return (math.floor(v / P) + 0.5) * P end
     local intro = g and g:getIntroOffset() or 0      -- 시작할 때 보드가 아래에서 올라옴
     local cy = B.topMargin + playH * 0.5 + intro * h
-    if portrait then cy = cy + (h * 0.34 - cy) * slide end
+    if portrait then cy = cy + (h * 0.27 - cy) * slide end
     if portrait and g and (g.coachLift or 0) > 0 then cy = cy + (h * 0.36 - cy) * g.coachLift end
     return { w = w, h = h, cx = snap(cx), cy = snap(cy), R = R, PX = P }
 end
@@ -177,7 +177,9 @@ function love.load()
     })
     title = Title.new({
         start  = function(level) setOpponent(level); toGarden(); scene = "play"; title:beginOpening() end,   -- 숲이 갈라지며 꽃 선택 화면으로
-        review = function() openReview("title") end,
+        review = function()
+            if require("src.net").touch then title:notify("돌아보기는 PC에서만 지원해요") else openReview("title") end     -- 터치 기기(폰·태블릿)는 미지원
+        end,
         online = function() if online:open() then scene = "online" end end,
         config = function() openEditor("title") end,
         tutorial = function() intro:open(); scene = "intro" end,

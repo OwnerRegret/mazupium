@@ -83,7 +83,6 @@
   });
   // 화면 터치/클릭 위치가 등록된 입력칸 안이면 그 자리에서 초점 (Lua 가 칸 위치를 게임 픽셀 좌표로 알려 줌)
   function onTap(e) {
-    if (!tf.fields.length) return;
     var cv = document.getElementById('canvas'); if (!cv) return;
     var r = cv.getBoundingClientRect();
     var gx = (e.clientX - r.left) / r.width * cv.width, gy = (e.clientY - r.top) / r.height * cv.height;
@@ -91,6 +90,8 @@
       var f = tf.fields[k];
       if (gx >= f.x && gx <= f.x + f.w && gy >= f.y && gy <= f.y + f.h) { tfFocus(f); return; }
     }
+    // 입력칸 밖을 눌렀음: 폰 브라우저는 입력창에서 초점이 저절로 안 빠져서 키보드가 그대로 남으므로 직접 내림
+    if (tf.typing) { var i = tfInput(); if (i) i.blur(); }
   }
   document.addEventListener('pointerup', onTap, true);
 
@@ -215,7 +216,7 @@
     fit: fit,
     fromLua: function (c) {
       switch (c.c) {
-        case 'init': toLua({ t: 'config', server: window.MAZUPIUM_SERVER || '', fullscreen: !!(document.fullscreenEnabled || document.webkitFullscreenEnabled), saved: load('room'), tok: myToken() });
+        case 'init': toLua({ t: 'config', server: window.MAZUPIUM_SERVER || '', fullscreen: !!(document.fullscreenEnabled || document.webkitFullscreenEnabled), touch: !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches), saved: load('room'), tok: myToken() });
           luaReady = true; fit(); break;
         case 'connect': connect(c.url); break;
         case 'send': if (ws && ws.readyState === 1) ws.send(JSON.stringify(c.d)); break;
