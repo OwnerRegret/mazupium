@@ -1,0 +1,181 @@
+{
+ "D0_기준C2": {
+  "cap": 3,
+  "every": 2,
+  "cost": {
+   "fork": 1,
+   "hoe": 2,
+   "broom": 1,
+   "shovel": 1,
+   "scythe": 1
+  },
+  "forkMode": "any"
+ },
+ "D1_호미뺌": {
+  "cap": 3,
+  "every": 2,
+  "cost": {
+   "fork": 1,
+   "hoe": 2,
+   "broom": 1,
+   "shovel": 1,
+   "scythe": 1
+  },
+  "forkMode": "any",
+  "on": {
+   "fork": true,
+   "scythe": true,
+   "broom": true,
+   "shovel": true
+  }
+ },
+ "D2_빗자루뺌": {
+  "cap": 3,
+  "every": 2,
+  "cost": {
+   "fork": 1,
+   "hoe": 2,
+   "broom": 1,
+   "shovel": 1,
+   "scythe": 1
+  },
+  "forkMode": "any",
+  "on": {
+   "fork": true,
+   "hoe": true,
+   "scythe": true,
+   "shovel": true
+  }
+ },
+ "D3_쇠스랑뺌": {
+  "cap": 3,
+  "every": 2,
+  "cost": {
+   "fork": 1,
+   "hoe": 2,
+   "broom": 1,
+   "shovel": 1,
+   "scythe": 1
+  },
+  "forkMode": "any",
+  "on": {
+   "hoe": true,
+   "scythe": true,
+   "broom": true,
+   "shovel": true
+  }
+ },
+ "D4_삽뺌": {
+  "cap": 3,
+  "every": 2,
+  "cost": {
+   "fork": 1,
+   "hoe": 2,
+   "broom": 1,
+   "shovel": 1,
+   "scythe": 1
+  },
+  "forkMode": "any",
+  "on": {
+   "fork": true,
+   "hoe": true,
+   "scythe": true,
+   "broom": true
+  }
+ },
+ "D5_낫뺌": {
+  "cap": 3,
+  "every": 2,
+  "cost": {
+   "fork": 1,
+   "hoe": 2,
+   "broom": 1,
+   "shovel": 1,
+   "scythe": 1
+  },
+  "forkMode": "any",
+  "on": {
+   "fork": true,
+   "hoe": true,
+   "broom": true,
+   "shovel": true
+  }
+ },
+ "D6_낫+말놓기": {
+  "cap": 3,
+  "every": 2,
+  "cost": {
+   "fork": 1,
+   "hoe": 2,
+   "broom": 1,
+   "shovel": 1,
+   "scythe": 1
+  },
+  "forkMode": "any",
+  "scyExtra": "place"
+ },
+ "D7_낫후_정지0": {
+  "cap": 3,
+  "every": 2,
+  "cost": {
+   "fork": 1,
+   "hoe": 2,
+   "broom": 1,
+   "shovel": 1,
+   "scythe": 1
+  },
+  "forkMode": "any",
+  "scyFreeze": 0
+ },
+ "D8_낫후_정지4": {
+  "cap": 3,
+  "every": 2,
+  "cost": {
+   "fork": 1,
+   "hoe": 2,
+   "broom": 1,
+   "shovel": 1,
+   "scythe": 1
+  },
+  "forkMode": "any",
+  "scyFreeze": 4
+ },
+ "D9_쇠스랑own": {
+  "cap": 3,
+  "every": 2,
+  "cost": {
+   "fork": 1,
+   "hoe": 2,
+   "broom": 1,
+   "shovel": 1,
+   "scythe": 1
+  },
+  "forkMode": "own"
+ },
+ "D10_삽방향1": {
+  "cap": 3,
+  "every": 2,
+  "cost": {
+   "fork": 1,
+   "hoe": 2,
+   "broom": 1,
+   "shovel": 1,
+   "scythe": 1
+  },
+  "forkMode": "any",
+  "shovelDirs": 1
+ },
+ "D11_빗자루항상": {
+  "cap": 3,
+  "every": 2,
+  "cost": {
+   "fork": 1,
+   "hoe": 2,
+   "broom": 1,
+   "shovel": 1,
+   "scythe": 1
+  },
+  "forkMode": "any",
+  "broomAny": true
+ }
+}

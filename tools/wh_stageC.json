@@ -1,0 +1,114 @@
+{
+ "C1_2턴마다+1_cap3_평평": {
+  "cap": 3,
+  "every": 2,
+  "cost": {
+   "fork": 1,
+   "hoe": 1,
+   "broom": 1,
+   "shovel": 1,
+   "scythe": 1
+  }
+ },
+ "C2_2턴마다+1_cap3_호미2": {
+  "cap": 3,
+  "every": 2,
+  "cost": {
+   "fork": 1,
+   "hoe": 2,
+   "broom": 1,
+   "shovel": 1,
+   "scythe": 1
+  }
+ },
+ "C3_3턴마다+1_cap3_평평": {
+  "cap": 3,
+  "every": 3,
+  "cost": {
+   "fork": 1,
+   "hoe": 1,
+   "broom": 1,
+   "shovel": 1,
+   "scythe": 1
+  }
+ },
+ "C4_2턴마다+1_cap2_호미2": {
+  "cap": 2,
+  "every": 2,
+  "cost": {
+   "fork": 1,
+   "hoe": 2,
+   "broom": 1,
+   "shovel": 1,
+   "scythe": 1
+  }
+ },
+ "C5_2턴마다+1_cap3_호미3빗2": {
+  "cap": 3,
+  "every": 2,
+  "cost": {
+   "fork": 1,
+   "hoe": 3,
+   "broom": 2,
+   "shovel": 1,
+   "scythe": 1
+  }
+ },
+ "C6_매턴_cap3_호미2_후공기력2": {
+  "cap": 3,
+  "cost": {
+   "fork": 1,
+   "hoe": 2,
+   "broom": 1,
+   "shovel": 1,
+   "scythe": 1
+  },
+  "e0p2": 2
+ },
+ "C7_매턴_cap3_호미2_후공기력1": {
+  "cap": 3,
+  "cost": {
+   "fork": 1,
+   "hoe": 2,
+   "broom": 1,
+   "shovel": 1,
+   "scythe": 1
+  },
+  "e0p2": 1
+ },
+ "C8_3턴마다+1_cap3_호미2": {
+  "cap": 3,
+  "every": 3,
+  "cost": {
+   "fork": 1,
+   "hoe": 2,
+   "broom": 1,
+   "shovel": 1,
+   "scythe": 1
+  }
+ },
+ "C9_2턴마다+1_cap3_호미2_후공기력1": {
+  "cap": 3,
+  "every": 2,
+  "cost": {
+   "fork": 1,
+   "hoe": 2,
+   "broom": 1,
+   "shovel": 1,
+   "scythe": 1
+  },
+  "e0p2": 1
+ },
+ "C10_2턴마다+1_cap3_호미2_낫extra회전": {
+  "cap": 3,
+  "every": 2,
+  "cost": {
+   "fork": 1,
+   "hoe": 2,
+   "broom": 1,
+   "shovel": 1,
+   "scythe": 1
+  },
+  "scyExtra": "rot"
+ }
+}

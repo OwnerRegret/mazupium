@@ -1,0 +1,103 @@
+{
+ "A0_전통(도구없음)": {
+  "on": {},
+  "cap": 3
+ },
+ "A1_쇠스랑(any)": {
+  "cap": 3,
+  "cost": {
+   "fork": 1,
+   "hoe": 1,
+   "scythe": 1,
+   "broom": 1,
+   "shovel": 1
+  },
+  "forkMode": "any",
+  "on": {
+   "fork": true
+  }
+ },
+ "A1b_쇠스랑(own)": {
+  "cap": 3,
+  "cost": {
+   "fork": 1,
+   "hoe": 1,
+   "scythe": 1,
+   "broom": 1,
+   "shovel": 1
+  },
+  "forkMode": "own",
+  "on": {
+   "fork": true
+  }
+ },
+ "A2_호미": {
+  "cap": 3,
+  "cost": {
+   "fork": 1,
+   "hoe": 1,
+   "scythe": 1,
+   "broom": 1,
+   "shovel": 1
+  },
+  "forkMode": "any",
+  "on": {
+   "hoe": true
+  }
+ },
+ "A3_낫": {
+  "cap": 3,
+  "cost": {
+   "fork": 1,
+   "hoe": 1,
+   "scythe": 1,
+   "broom": 1,
+   "shovel": 1
+  },
+  "forkMode": "any",
+  "on": {
+   "scythe": true
+  },
+  "scyCost": 1
+ },
+ "A4_빗자루": {
+  "cap": 3,
+  "cost": {
+   "fork": 1,
+   "hoe": 1,
+   "scythe": 1,
+   "broom": 1,
+   "shovel": 1
+  },
+  "forkMode": "any",
+  "on": {
+   "broom": true
+  }
+ },
+ "A5_삽": {
+  "cap": 3,
+  "cost": {
+   "fork": 1,
+   "hoe": 1,
+   "scythe": 1,
+   "broom": 1,
+   "shovel": 1
+  },
+  "forkMode": "any",
+  "on": {
+   "shovel": true
+  }
+ },
+ "A6_다섯개(평평비용)": {
+  "cap": 3,
+  "cost": {
+   "fork": 1,
+   "hoe": 1,
+   "scythe": 1,
+   "broom": 1,
+   "shovel": 1
+  },
+  "forkMode": "any",
+  "scyCost": 1
+ }
+}
