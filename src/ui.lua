@@ -16,6 +16,7 @@ local P = W.palette
 local UI = {}
 
 local Victory = require("src.victory")
+local WUI = require("src.warehouse_ui")
 local Pixel   = require("src.pixel")
 
 -- actions = { review = fn, title = fn }
@@ -29,7 +30,7 @@ function UI.new(geo, actions)
     }
 
     function self:reset()
-        self.menuOpen = false; self.replayOn = false; self.settingsOpen = false
+        self.menuOpen = false; self.replayOn = false; self.settingsOpen = false; self.whHelp = false
         self.pinnedTurn = nil; self.hoverTurn = nil
         self.scroll = 0; self.lastTurnCount = 0; self.lastHover = nil
     end
@@ -230,20 +231,27 @@ function UI.new(geo, actions)
             btns[#btns+1] = cb; self.confirmBtn = cb
             btns[#btns+1] = { id = "reset", label = "되돌리기", font = Fonts.get(2),
                 x = bx + (CB.w - CB.resetW) / 2, y = by + CB.h + CB.gap, w = CB.resetW, h = CB.resetH,
-                disabled = game.aiLock or (game.pendingCell == nil and game.previewSteps == 0),
+                disabled = game.aiLock or (game.pendingCell == nil and game.previewSteps == 0 and not game.firstRot and not game.convCell),
                 onClick = function() game:resetPreview() end }
         end
 
-        -- 판이 가득 찬 뒤 안내 (확정 버튼 아래): 남은 턴, 빗자루
+        -- 판이 가득 찬 뒤 안내 (확정 버튼 아래): 남은 턴, 이식전·창고전 규칙
         self.fullHint = nil
         if not isOver and self.confirmBtn and game:isFull() then
+            local id = game:ruleId()
             local lines = { "판이 가득 찼어요 · 원판만 돌려요", string.format("턴 %d / 50 — 50턴이 지나면 시들어 무승부", game.turnCount) }
-            if game:ruleId() == "broom" then
-                lines[#lines + 1] = game:hasBroom(game.currentPlayer) and "빗자루 있음 — 상대 말을 클릭해 쓸어 낼 수 있어요" or "빗자루 없음"
+            if id == "conv" or id == "convlite" then
+                lines[1] = "판이 가득 찼어요 · 원판을 한 개 또는 두 개 돌려요 (서로 다른 원판)"
+                if game:convNeeded() then lines[#lines + 1] = "25턴 의무: 먼저 내 말 하나를 상대 말로 바꿔요" end
+            elseif id == "warehouse" and game:warehouseOpen() then
+                lines[1] = "판이 가득 찼어요 · 원판만 돌려요 (도구를 쓰면 달라져요)"
             end
             local cb = self.confirmBtn
             self.fullHint = { lines = lines, x = cb.x + cb.w / 2, y = cb.y + cb.h + Config.confirmBtn.gap * 2 + Config.confirmBtn.resetH + 10 }
         end
+        -- 창고전: 도구·기력·[?]
+        self.wh = nil
+        if self.layout and not game.viewOwners then WUI.build(self, game, w, h, self.layout, btns) end
         -- 위더메이트(무승부) / 시간패: 가운데 멘트 + [돌아보기] [새 화원 가꾸기]
         self.stale = nil
         if game.stalemate and game.bloomT > 1.2 then
@@ -390,6 +398,8 @@ function UI.new(geo, actions)
         end
         -- 메뉴 아래 레이어 버튼 (하단 조작, 승리 버튼)
         for i = 1, (self.menuFrom or 1) - 1 do W.drawButton(self.buttons[i], mx, my) end
+        WUI.draw(self, game, w, h, mx, my)
+        WUI.drawHelp(self, game, w, h)
 
         -- ===== 여기부터 메뉴 레이어 (항상 맨 위) =====
         if self.settingsOpen then                  -- 설정 창: 게임과 분리 (반투명 검정) + 게임 정지됨!

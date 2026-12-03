@@ -85,6 +85,7 @@ end
 
 -- btn = { x,y,w,h,label,font,disabled,active,bgColor,hoverColor,icon,green }
 function W.drawButton(btn, mx, my)
+    if btn.custom then return end       -- 따로 그리는 버튼 (창고전 도구 등: 누르는 자리만 만들어 두고 그림은 그쪽에서)
     local hover = (not btn.disabled) and W.inRect(mx, my, btn)
     local down = hover and love.mouse and love.mouse.isDown and love.mouse.isDown(1)
     local name
@@ -118,9 +119,9 @@ function W.drawButton(btn, mx, my)
         love.graphics.setLineWidth(1)
         return
     end
-    if btn.icon == "hamburger" then
+    if btn.icon == "hamburger" or btn.icon == "question" then
         local Assets = require("src.assets")
-        local im = Assets.img("ui/hamburger.png")
+        local im = Assets.img(btn.icon == "question" and "warehouse/question.png" or "ui/hamburger.png")
         if im then
             local sc = math.max(1, math.floor(math.min(btn.w, btn.h) * 0.55 / im:getWidth()))
             love.graphics.draw(im, math.floor(btn.x + (btn.w - im:getWidth() * sc) / 2),

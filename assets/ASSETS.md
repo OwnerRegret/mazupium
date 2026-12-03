@@ -127,3 +127,15 @@
 
 
 쓰지 않는 그림은 `assets/_old/` 에 같은 하위 경로로 모아 둠 (추억 폴더. 배포·웹 빌드에서 제외됨, `_to_delete` 와는 별개). `tools/gen_assets.py` 는 없는 파일을 다시 만드니, 옮긴 그림이 되살아나지 않게 주의.
+## 창고전 그림 (`assets/warehouse/`, 생성기 `tools/gen_warehouse_art.py`, 배치는 `manifest.json`)
+
+| 파일 | 크기 | 설명 | 쓰는 곳 |
+| :--- | :--- | :--- | :--- |
+| `tool_fork.png` `tool_hoe.png` `tool_broom.png` | 24x32 | 도구 아이콘 (쇠스랑·호미·빗자루) | `src/warehouse_ui.lua` |
+| `energy_full.png` `energy_empty.png` | 16x22 | 기력(번개): 채움 / 빔 | `src/warehouse_ui.lua` |
+| `energy_glow.png` | 28x34 | 기력·누른 도구 뒤의 은은한 발광 | `src/warehouse_ui.lua` |
+| `cost_pip.png` | 7x10 | 도구 아래 비용 표시(번개 한 알) | `src/warehouse_ui.lua` |
+| `question.png` | 14x12 | [?] 버튼 글자 (`ui/hamburger.png` 와 같은 규칙) | `src/widgets.lua` |
+| `door_back.png` | 64x65 | 창고 앞면(지붕·문틀·안쪽), 문짝 없음 | 연출용 (예비) |
+| `door_leaf_l_0~5.png` `door_leaf_r_0~5.png` | 28x46 | 문짝 왼/오른쪽, 닫힘(0)→활짝(5) | 연출용 (예비) |
+| `door_0~5.png` | 64x65 | 앞면 + 문짝을 합친 완성 프레임 | `src/warehouse_ui.lua` |

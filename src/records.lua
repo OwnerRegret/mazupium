@@ -138,16 +138,28 @@ function Records.describe(geo, flowers, t)
     local lines = {}
     local f = flowers[t.player]
     lines[1] = string.format("턴 %d · %s", t.n, f and f.name or t.player)
-    if not t.cell then lines[2] = "말 설치: 없음 (판이 가득 참)"
-    elseif t.broom then lines[2] = "빗자루: 칸 " .. t.cell .. " 의 상대 말을 쓸어 냄"
-    else lines[2] = "말 설치: 칸 " .. tostring(t.cell) end
-    if t.discId and t.steps and t.steps ~= 0 then
-        local disc = geo.discs[t.discId]
-        local deg = t.steps * 60
-        lines[3] = string.format("원판 회전: %s(%s) %s %d칸 (%d°)",
-            disc.name, disc.key, deg > 0 and "시계" or "반시계", math.abs(t.steps), math.abs(deg))
-    else
-        lines[3] = "원판 회전: 없음"
+    if t.conv then lines[#lines + 1] = "이식: 칸 " .. t.conv .. " 의 내 말을 상대 말로 바꿈" end
+    if not t.cell then lines[#lines + 1] = "말 설치: 없음 (판이 가득 참)"
+    elseif t.broom then lines[#lines + 1] = "빗자루: 칸 " .. t.cell .. " 의 상대 말을 쓸어 냄"
+    else lines[#lines + 1] = "말 설치: 칸 " .. tostring(t.cell) end
+    local function rot(did, st, label)
+        if did and st and st ~= 0 then
+            local disc = geo.discs[did]
+            local deg = st * 60
+            lines[#lines + 1] = string.format("%s: %s(%s) %s %d칸 (%d°)", label, disc.name, disc.key,
+                deg > 0 and "시계" or "반시계", math.abs(st), math.abs(deg))
+            return true
+        end
+        return false
+    end
+    local r1 = rot(t.discId, t.steps, t.disc2 and "원판 회전 ①" or "원판 회전")
+    local r2 = rot(t.disc2, t.steps2, "원판 회전 ②")
+    if not r1 and not r2 then lines[#lines + 1] = "원판 회전: 없음" end
+    if t.tools then
+        local names = { fork = "쇠스랑", hoe = "호미", broom = "빗자루" }
+        local used = {}
+        for _, k in ipairs({ "fork", "hoe", "broom" }) do if t.tools[k] then used[#used + 1] = names[k] end end
+        if #used > 0 then lines[#lines + 1] = "도구: " .. table.concat(used, ", ") end
     end
     if t.bloom then
         local bd = geo.discs[t.bloom]

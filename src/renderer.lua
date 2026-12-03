@@ -298,7 +298,7 @@ function Renderer.new(geo)
         local S = self.sel
         local flower = game.flowers[game.currentPlayer]
         local acol, fcol, ocol = Flowers.borderColor(flower), flower.color, overlayColor(flower)
-        local ready = (game.pendingCell ~= nil)
+        local ready = game:rotateReady()
         local locked = game:getLockedDiscs(game.currentPlayer)
         local R = A.R
         local hid = (not game.isDragging) and game.hoveredDiscId or nil
@@ -480,8 +480,21 @@ function Renderer.new(geo)
     function self:drawBarriers(A, turns, n, hot)
         local R = A.R
         hot = hot or function() return false end
-        local now = { intact = turns[n] and turns[n].discId, cracked = turns[n - 1] and turns[n - 1].discId }
+        -- 보호받는 원판: 한 개 돌렸으면 그 원판 / 두 개 돌렸으면 둘(이식전·창고전) 또는 두 번째만(이식전 라이트)
+        local function prot(t)
+            if not t then return {} end
+            if t.disc2 then
+                if self.barLite then return { t.disc2 } end
+                return { t.discId, t.disc2 }
+            end
+            return t.discId and { t.discId } or {}
+        end
+        local pi, pc = prot(turns[n]), prot(turns[n - 1])
+        local now = { intact = pi[1], cracked = pc[1] }
         if now.intact == now.cracked then now.cracked = nil end
+        local extraI, extraC = pi[2], pc[2]                          -- 둘째 결계는 연출 없이 바로 서고 사라짐
+        if extraC and (extraC == pi[1] or extraC == pi[2] or extraC == now.cracked) then extraC = nil end
+        if now.cracked and (now.cracked == pi[2]) then now.cracked = nil end
         local B = self.bar
         if not B or B.key ~= turns or n ~= B.n + 1 then
             if not B or B.key ~= turns or n ~= B.n then self.bar = { key = turns, n = n, cur = now } end
@@ -497,6 +510,8 @@ function Renderer.new(geo)
         local ql = effQuality(self)
         if ql ~= "high" then BAR_SHATTER, BAR_CRACK0, BAR_CRACK1, BAR_FORM0, BAR_FORM1 = unpack(BAR_FAST) end
         if ql == "none" then B.old = nil end                           -- 연출 없음: 새 결계가 바로 서고 깨진 조각도 없음
+        if extraC then local x, y = pos(extraC); barrierBase(x, y, R, A, 0.85, 0); drawCracks(extraC, x, y, R, 1); lock(x, y, hot(extraC), CRACK_LOCK_A) end
+        if extraI then local x, y = pos(extraI); barrierBase(x, y, R, A, 1, 0); lock(x, y, hot(extraI), 1) end
 
         if not B.old then
             if B.cur.cracked then local x, y = pos(B.cur.cracked); barrierBase(x, y, R, A, 0.85, 0); drawCracks(B.cur.cracked, x, y, R, 1); lock(x, y, hot(B.cur.cracked), CRACK_LOCK_A) end
@@ -567,7 +582,7 @@ function Renderer.new(geo)
         if game.state == "gameover" then return end
         local turns = game:getTurns()
         local locked = game:getLockedDiscs(game.currentPlayer)
-        local ready = (game.pendingCell ~= nil)
+        local ready = game:rotateReady()
         local hid = (not game.isDragging) and game.hoveredDiscId or nil
         if game.free then                                    -- 자유 보드: 결계 두 개를 가짜 기록으로 그림 (바뀔 때만 새 표)
             local F = game.free
@@ -577,6 +592,7 @@ function Renderer.new(geo)
             self:drawBarriers(A, F.fake, 2, function() return false end)
             return
         end
+        self.barLite = (game:ruleId() == "convlite")
         self:drawBarriers(A, turns, #turns, function(d) return ready and hid == d and locked[d] end)
     end
 
@@ -621,7 +637,7 @@ function Renderer.new(geo)
 
     -- 원판 돌릴 차례에 호버한 원판의 움직이는 점선 (가장 위 레이어, 밝게)
     function self:drawHoverDash(game, A)
-        if game.state == "gameover" or not game.pendingCell or game.isDragging then return end
+        if game.state == "gameover" or not game:rotateReady() or game.isDragging then return end
         local hid = game.hoveredDiscId
         if not hid or hid == game.selectedDiscId then return end
         local d = geo.discs[hid]

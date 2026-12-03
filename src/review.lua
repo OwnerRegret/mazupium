@@ -199,7 +199,9 @@ function Review.new(geo, renderer, actions)
             onClick = function() self.ghost = not self.ghost end }
         local alabel = "분석 " .. (self.analysis and "[켜짐]" or "[꺼짐]")
         local aw = W.fitWidth(f, alabel, 20)
+        local newRule = self.selGame and (self.selGame.rule == "conv" or self.selGame.rule == "convlite" or self.selGame.rule == "warehouse")
         btns[#btns+1] = { label = alabel, font = f, active = self.analysis, x = gx - 10 - aw, y = 20, w = aw, h = 44,
+            disabled = newRule and true or nil,                       -- 이식전·창고전 판은 아직 분석하지 않음 (전통 규칙 기준 분석기)
             onClick = function()
                 self.analysis = not self.analysis
                 if self.analysis then self.vt = 1; self.v = 1; self.loadTab = false end              -- 게임 칸(메뉴)은 닫힘

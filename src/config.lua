@@ -72,6 +72,7 @@ Config.menu = {
 -- 원판 선택 표시가 다른 원판으로 슥 이동하는 시간
 Config.selection = { moveTime = 0.7, fadeTime = 0.15, brighten = 0.4, alpha = 0.5, glow = 0.12 }
 Config.discRotate = { time = 0.3 }
+Config.warehouse = { openTime = 3.4 }      -- 창고전: 25턴에 문이 열리고 도구가 자리 잡기까지 (초)
 Config.replay = { dropTime = 0.2 }
 
 -- 승리: 보드가 왼쪽으로, 오른쪽에 축하 멘트 (화면 px)

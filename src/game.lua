@@ -18,6 +18,7 @@ local Config   = require("src.config")
 local Records  = require("src.records")
 local Flowers  = require("src.flowers")
 local Timers   = require("src.timers")
+local Rules    = require("src.rules")
 
 local Game = {}
 
@@ -28,7 +29,7 @@ local MAX_STEPS = 5          -- 한 턴 최대 ±5칸 (= 제한 없음과 동일
 local DRAG_THRESHOLD = 6     -- 클릭/드래그 구분 거리(px)
 local PLAYERS = { "red", "blue" }   -- 내부 키: red = 플레이어1, blue = 플레이어2
 local LAST_TURN = 50                 -- 판이 가득 찬 뒤 이 턴까지 승부가 안 나면 위더메이트(무승부)
-local BROOM_EVERY = 5                -- 빗자루전: 판이 가득 찬 뒤 5턴마다 빗자루 (선공 25턴, 후공 26턴부터)
+local LATE_TURN = 25                  -- 이식전·창고전: 이 턴부터 규칙이 달라짐 (판이 가득 찬 첫 턴)
 
 local function clamp(v, lo, hi) return v < lo and lo or v > hi and hi or v end
 local function round(v) return v >= 0 and math.floor(v + 0.5) or math.ceil(v - 0.5) end
@@ -50,6 +51,13 @@ function Game.new(geo)
         flowers       = { red = nil, blue = nil },  -- 플레이어별 꽃(스킨)
         owners        = {},                          -- [cellId] = "red" | "blue"
         pendingCell   = nil,                         -- 이번 턴에 설치 예정인 칸
+
+        firstRot      = nil,                         -- 이식전·창고전: 이번 턴에 이미 정한 첫 번째 회전 { disc, steps } (판에 반영된 상태)
+        convCell      = nil,                         -- 이식전: 25턴에 선공이 상대 말로 바꾼 내 말의 칸
+        tools         = { fork = false, hoe = false, broom = false },   -- 창고전: 이번 턴에 쓰기로 한 도구
+        energy        = { red = 0, blue = 0 },       -- 창고전: 기력
+        etick         = { red = 0, blue = 0 },       -- 창고전: 지금까지 센 각자의 턴 수 (충전 주기)
+        whAnim        = nil,                         -- 창고전: 문이 열리는 연출 { t }
 
         selectedDiscId = nil,
         hoveredDiscId  = nil,
@@ -141,13 +149,14 @@ function Game.new(geo)
         if self.isDragging then return false end
         local pin = self.pins[self.currentPlayer]
         if pin.visible and pin.mode == "placed" then return true end      -- 핀을 꽂아 두었으면 확정 = 꽃 피우기
+        if self:convNeeded() and not self.convCell then return false end         -- 이식전 25턴: 바꿀 말을 먼저
         if self.pendingCell ~= nil then return true end
         -- 판이 가득 차면 원판만 돌려도 확정
-        return self:isFull() and self.selectedDiscId ~= nil and self.previewSteps % 6 ~= 0
+        return self:isFull() and self:rotCount() > 0
     end
 
-    -- 빈 칸이 하나도 없음 (25턴 무렵부터): 이때부터는 원판 돌리기만 (빗자루전이면 빗자루로 상대 말 바꾸기도)
-    -- (빗자루전) 쓸어 낸 칸은 owners 에 "swept_<쓴 사람>" 으로 남음: 원판과 함께 돌고, 쓴 사람의 다음 턴부터 그 사람만 놓을 수 있음
+    -- 빈 칸이 하나도 없음 (25턴 무렵부터): 이때부터는 원판 돌리기만 (창고전은 빗자루로 상대 말 하나를 쓸어 내는 수도)
+    -- (창고전) 쓸어 낸 칸은 owners 에 "swept_<쓴 사람>" 으로 남음: 원판과 함께 돌고, 쓴 사람의 다음 턴부터 그 사람만 놓을 수 있음
     function self:canPlaceAt(cellId, p)
         local v = self.owners[cellId]
         return v == nil or v == ("swept_" .. (p or self.currentPlayer))
@@ -156,25 +165,121 @@ function Game.new(geo)
         for _, c in ipairs(self.geo.cells) do if self:canPlaceAt(c.id) then return false end end
         return true
     end
+    function self:firstOf() return self.firstPlayer or "red" end
+    function self:isWarehouse() return self:ruleId() == "warehouse" end
+    -- 창고가 열린 뒤인가 (창고전 25턴부터)
+    function self:warehouseOpen() return self:isWarehouse() and self.turnCount >= LATE_TURN end
+    -- 이식전 25턴: 선공이 먼저 자기 말 하나를 상대 말로 바꿔야 함
+    function self:convNeeded()
+        local id = self:ruleId()
+        return (id == "conv" or id == "convlite") and self.turnCount == LATE_TURN and self.currentPlayer == self:firstOf() and not self.free
+    end
+    function self:convable(cellId)
+        return cellId ~= nil and self:convNeeded() and self.owners[cellId] == self.currentPlayer
+    end
+    -- 원판을 돌릴 차례인가 (말을 놓았거나, 이식전·창고전에서 판이 가득 차 돌리기만 할 때) — 호버 표시용
+    function self:rotateReady()
+        if self.pendingCell ~= nil then return true end
+        if self:ruleId() ~= "two" and self.turnCount >= LATE_TURN and self:isFull() then
+            return (not self:convNeeded()) or self.convCell ~= nil
+        end
+        return false
+    end
+    -- 이번 턴에 정한 회전 수 (이미 정한 첫 회전 + 지금 돌려 보는 원판)
+    function self:rotCount()
+        local n = self.firstRot and 1 or 0
+        if self.selectedDiscId and self.previewSteps % 6 ~= 0 then n = n + 1 end
+        return n
+    end
+    -- 이번 턴에 돌릴 수 있는 원판 수
+    function self:maxRots()
+        local id = self:ruleId()
+        if (id == "conv" or id == "convlite") and self.turnCount >= LATE_TURN then return 2 end
+        if id == "warehouse" and self:warehouseOpen() and self.tools.hoe then return 2 end
+        return 1
+    end
+    -- 빗자루(창고전): 놓을 빈칸이 없을 때 도구로 골라 두었으면 상대 말을 쓸어 낼 수 있음
     function self:broomable(cellId)
         local other = (self.currentPlayer == "red") and "blue" or "red"
-        return cellId and self.owners[cellId] == other and self:hasBroom(self.currentPlayer)
+        return cellId and self.tools.broom and self.owners[cellId] == other
     end
-    function self:firstOf() return self.firstPlayer or "red" end
-    function self:hasBroom(p) return self:ruleId() == "broom" and (self.brooms[p] or 0) > 0 end
-    -- 턴이 시작될 때: 빗자루 받기 (각자 하나까지)
-    function self:grantBrooms()
-        if self:ruleId() ~= "broom" then return end
-        local first = self:firstOf()
-        for _, p in ipairs(PLAYERS) do
-            local start = (p == first) and 25 or 26
-            local t = self.turnCount
-            if t >= start and (t - start) % BROOM_EVERY == 0 and (self.brooms[p] or 0) < 1 then
-                self.brooms[p] = 1
-                if p == self.currentPlayer then self:notify("빗자루를 받았어요! 상대 말을 클릭해 쓸어 내면, 그 칸은 다음 내 턴에 놓을 수 있어요") end
-            end
+    function self:toolsCost()
+        local c = 0
+        for _, k in ipairs(Rules.WH.ORDER) do if self.tools[k] then c = c + Rules.WH.COST[k] end end
+        return c
+    end
+    -- 이 도구를 지금 켤 수 있는가 (켜져 있으면 끌 수 있음). 이유 문구를 함께 돌려줌
+    function self:canArm(name, p)
+        p = p or self.currentPlayer
+        if not self:warehouseOpen() then return false, "" end
+        if self.tools[name] then return true end
+        if name == "broom" and not self:isFull() then return false, "빗자루는 놓을 빈칸이 없을 때만 쓸 수 있어요" end
+        if self:toolsCost() + Rules.WH.COST[name] > (self.energy[p] or 0) then return false, "기력이 모자라요" end
+        return true
+    end
+    -- 기력이 모자라 못 쓰는 도구 (어둡게 그림): 아직 안 켠 도구 중, 지금 기력으로 켤 수 없는 것
+    function self:toolDim(name, p)
+        p = p or self.currentPlayer
+        if Rules.WH.COST[name] > (self.energy[p] or 0) then return true end
+        if p == self.currentPlayer and not self.tools[name] then return not (self:canArm(name, p)) end
+        return false
+    end
+    -- 도구 켜기/끄기. 원판 회전·쓸기 미리보기는 처음부터 다시 (도구에 따라 돌릴 수 있는 원판이 달라지므로)
+    function self:toggleTool(name)
+        if not self:warehouseOpen() or self.free then return false end
+        if self.state ~= "idle" and self.state ~= "preview" then return false end
+        local ok, why = self:canArm(name)
+        if not ok then if why and why ~= "" then self:notify(why) end; return false end
+        self:rollbackTurn(false)
+        self.tools[name] = not self.tools[name]
+        return true
+    end
+    -- 이번 턴의 설치/회전/바꿈 미리보기를 모두 되돌림 (도구는 그대로). keepConv 면 바꾼 말은 남김
+    function self:rollbackTurn(keepConv)
+        self.isDragging = false
+        self:undoFirstRot()
+        self.previewSteps, self.rawDragAngle, self.visualAngle, self.angleTo = 0, 0, 0, nil
+        self.selectedDiscId = nil
+        self.pendingCell, self.pendingBroom = nil, false
+        if self.convCell and not keepConv then
+            self.owners[self.convCell] = self.currentPlayer
+            self.convCell = nil
+        end
+        self:syncState()
+    end
+    -- 첫 번째 회전을 판에서 되돌려, 다시 돌려 보는 상태로 (선택 원판 = 그 원판)
+    function self:undoFirstRot()
+        local fr = self.firstRot
+        if not fr then return end
+        self.owners = self:rotatedOwners(self.owners, fr.disc, -fr.steps)
+        self.firstRot = nil
+        self.selectedDiscId, self.previewSteps = fr.disc, fr.steps
+        self.rawDragAngle = fr.steps * STEP; self.visualAngle = self.rawDragAngle; self.angleTo = self.rawDragAngle
+    end
+    function self:rotatedOwners(o, discId, steps)
+        local disc = self.geo.discs[discId]
+        local res = {}
+        for k, v in pairs(o) do res[k] = v end
+        for si = 1, 6 do res[disc.slots[si]] = nil end
+        for si = 1, 6 do
+            local v = o[disc.slots[si]]
+            if v then res[disc.slots[((si - 1 + steps) % 6) + 1]] = v end
+        end
+        return res
+    end
+
+    -- 턴이 시작될 때: 창고전 기력 충전 (25턴부터, 각자 자기 턴 2번에 한 번 +1, 최대 3)
+    function self:grantEnergy()
+        if not self:warehouseOpen() then return end
+        local p = self.currentPlayer
+        self.etick[p] = (self.etick[p] or 0) + 1
+        if (self.etick[p] - 1) % Rules.WH.EVERY == 0 then
+            self.energy[p] = math.min(Rules.WH.CAP, (self.energy[p] or 0) + 1)
         end
     end
+
+    -- 창고 문이 열리는 연출 중 (입력·인공지능 잠시 멈춤)
+    function self:warehouseBusy() return self.whAnim ~= nil end
 
     function self:hasPin(player) return self.pins[player].visible end
 
@@ -206,7 +311,12 @@ function Game.new(geo)
         if self.pins[self.currentPlayer].visible then
             return "체크메이트! 핀을 원판 중앙에 놓고 Enter (또는 클릭)"
         end
-        if self.pendingCell == nil then
+        if self:convNeeded() and not self.convCell then
+            return name .. " 차례 — 상대 말로 바꿀 내 말을 클릭하세요 (의무)"
+        elseif self:isFull() and self.pendingCell == nil and self.turnCount >= LATE_TURN and self:ruleId() ~= "two" then
+            if self:rotCount() == 0 then return name .. " 차례 — 돌릴 원판을 고르세요" end
+            return "Space 키 또는 [턴 확정]을 누르세요"
+        elseif self.pendingCell == nil then
             return name .. " 차례 — 말을 놓을 빈 칸을 클릭하세요"
         elseif self.previewSteps % 6 == 0 then
             return "원판을 돌리거나, 바로 Space 로 확정하세요"
@@ -229,7 +339,10 @@ function Game.new(geo)
     function self:resetBoard()
         self.introT = 0
         self.currentPlayer = self:firstOf(); self.turnCount = 1; self.winner = nil
-        self.stalemate = false; self.brooms = { red = 0, blue = 0 }; self.pendingBroom = false
+        self.stalemate = false; self.pendingBroom = false
+        self.firstRot, self.convCell, self.whAnim = nil, nil, nil
+        self.tools = { fork = false, hoe = false, broom = false }
+        self.energy = { red = 0, blue = 0 }; self.etick = { red = 0, blue = 0 }
         self.timeoutWinner, self.timeoutLoser = nil, nil
         self:resetTimer()
         self.owners = {}; self.pendingCell = nil
@@ -292,7 +405,7 @@ function Game.new(geo)
     function self:attachBranch(gameRec, nb)
         self.flowers.red  = Flowers.byId(gameRec.flowers.red)
         self.flowers.blue = Flowers.byId(gameRec.flowers.blue)
-        self.rule = gameRec.rule                -- (예전 기록의 규칙은 모두 '전통'으로)
+        self.rule = Rules.norm(gameRec.rule)       -- (없어진 빗자루전 등 예전 기록의 규칙은 '전통'으로)
         self.firstPlayer = gameRec.first or "red"
         self.timerId = gameRec.timer
         self.timerExtra = gameRec.timerExtra
@@ -309,15 +422,18 @@ function Game.new(geo)
         end
         local second = (self:firstOf() == "red") and "blue" or "red"
         self.currentPlayer = (k % 2 == 0) and self:firstOf() or second
-        -- 빗자루: 지난 턴들을 따라가며 받은 것/쓴 것 다시 계산
-        if self:ruleId() == "broom" then
+        -- 창고전: 지난 턴들을 따라가며 기력(충전·사용) 다시 계산. 25턴 이후로 이어하면 문은 이미 열린 상태
+        if self:isWarehouse() then
             for t = 1, k + 1 do
-                for _, p in ipairs(PLAYERS) do
-                    local start = (p == self:firstOf()) and 25 or 26
-                    if t >= start and (t - start) % BROOM_EVERY == 0 then self.brooms[p] = 1 end
+                local tp = (t % 2 == 1) and self:firstOf() or second
+                if t >= LATE_TURN then
+                    self.etick[tp] = self.etick[tp] + 1
+                    if (self.etick[tp] - 1) % Rules.WH.EVERY == 0 then self.energy[tp] = math.min(Rules.WH.CAP, self.energy[tp] + 1) end
                 end
                 local tr = nb.turns[t]
-                if tr and tr.broom then self.brooms[tr.player] = 0 end
+                if tr and tr.tools then
+                    for name, on in pairs(tr.tools) do if on then self.energy[tp] = self.energy[tp] - Rules.WH.COST[name] end end
+                end
             end
         end
         self.state = "idle"
@@ -338,13 +454,28 @@ function Game.new(geo)
     -- ------------------------------------------------------------------
     function self:togglePending(cellId)
         if self.state ~= "idle" and self.state ~= "preview" then return end
+        if self:convable(cellId) or (self.convCell and cellId == self.convCell) then       -- 이식전 25턴: 바꿀 내 말 고르기
+            if self.firstRot or self.previewSteps % 6 ~= 0 then
+                self:notify("회전을 되돌린(R) 뒤에 바꿀 말을 고를 수 있어요")
+                return
+            end
+            if self.convCell == cellId then
+                self.owners[cellId] = self.currentPlayer; self.convCell = nil
+            else
+                if self.convCell then self.owners[self.convCell] = self.currentPlayer end
+                self.convCell = cellId
+                self.owners[cellId] = (self.currentPlayer == "red") and "blue" or "red"
+            end
+            self:syncState()
+            return
+        end
         local broom = false
         if not self:canPlaceAt(cellId) then
-            -- 빗자루: 상대 말을 쓸어 냄 → 그 칸은 비어서, 다음 내 턴에 내가 놓을 수 있음 (이번 턴엔 못 놓고, 상대도 못 놓음)
+            -- 빗자루(창고전): 상대 말을 쓸어 냄 → 그 칸은 비어서, 다음 내 턴에 내가 놓을 수 있음 (이번 턴엔 못 놓고, 상대도 못 놓음)
             if not self:broomable(cellId) then return end
             broom = true
         end
-        if self.previewSteps % 6 ~= 0 then
+        if self.previewSteps % 6 ~= 0 or self.firstRot then
             self:notify("회전을 되돌린(R) 뒤에 칸을 바꿀 수 있어요")
             return
         end
@@ -362,6 +493,10 @@ function Game.new(geo)
     -- 2) 원판 회전
     -- ------------------------------------------------------------------
     function self:requirePending()
+        if self:convNeeded() and not self.convCell then
+            self:notify("먼저 상대 말로 바꿀 내 말을 클릭하세요")
+            return false
+        end
         if self.pendingCell or self:isFull() then return true end       -- 판이 가득 차면 말 없이 돌리기만
         self:notify("먼저 말을 놓을 빈 칸을 클릭하세요")
         return false
@@ -376,9 +511,26 @@ function Game.new(geo)
         return nil
     end
 
-    -- 규칙 (src/rules.lua): "one" 한 원판 쉬기 = 내가 직전에 돌린 원판만 잠김 / "two" 두 원판 쉬기 = 상대가 방금 돌린 원판도 잠김
-    -- 규칙: "two" = 전통, "broom" = 빗자루전 (예전 "one" 은 없앰 → 전통)
-    function self:ruleId() return (self.rule == "broom") and "broom" or "two" end
+    -- 규칙 (src/rules.lua): "two" 전통 / "conv" 이식전 / "convlite" 이식전 라이트 / "warehouse" 창고전 (예전 빗자루전은 전통)
+    function self:ruleId() return Rules.norm(self.rule) end
+
+    -- player 가 직전 자기 턴에 돌려서 보호받는 원판들 (규칙마다 다름)
+    --   전통·이식전·창고전: 돌린 원판 전부 / 이식전 라이트: 두 개를 돌렸으면 두 번째 원판만
+    function self:protectedDiscs(player)
+        local turns = self:getTurns()
+        local lite = (self:ruleId() == "convlite")
+        for i = #turns, 1, -1 do
+            local t = turns[i]
+            if t.player == player then
+                local out = {}
+                if t.disc2 then
+                    if lite then out[t.disc2] = true else out[t.discId] = true; out[t.disc2] = true end
+                elseif t.discId then out[t.discId] = true end
+                return out
+            end
+        end
+        return {}
+    end
 
     -- 이번 턴에 player 가 돌릴 수 없는 원판들: { [원판] = "mine" | "theirs" }
     function self:getLockedDiscs(player)
@@ -389,12 +541,11 @@ function Game.new(geo)
             if F.theirs and F.theirs ~= F.mine then out[F.theirs] = "theirs" end
             return out
         end
-        local mine = self:getBlockedDisc(player)
-        if mine then out[mine] = "mine" end
-        do                                     -- 전통·빗자루전 모두: 상대가 방금 돌린 원판도 잠김
+        if self:warehouseOpen() and self.tools.fork and player == self.currentPlayer then return out end   -- 쇠스랑: 이번 턴 모든 잠금 무시
+        for d in pairs(self:protectedDiscs(player)) do out[d] = "mine" end
+        do                                     -- 상대가 방금 돌린 원판도 잠김
             local other = (player == "red") and "blue" or "red"
-            local theirs = self:getBlockedDisc(other)
-            if theirs and not out[theirs] then out[theirs] = "theirs" end
+            for d in pairs(self:protectedDiscs(other)) do if not out[d] then out[d] = "theirs" end end
         end
         return out
     end
@@ -552,10 +703,27 @@ function Game.new(geo)
             return false
         end
         if self.selectedDiscId ~= discId then
+            if self.firstRot and self.firstRot.disc == discId then
+                self:notify("이미 돌린 원판이에요 — 서로 다른 원판 두 개를 돌려야 해요")
+                return false
+            end
+            if self.selectedDiscId and self.previewSteps % 6 ~= 0 then      -- 돌려 본 원판이 있는 채로 다른 원판을 고름
+                if self:maxRots() < 2 then
+                    -- (한 번만 돌릴 수 있음: 예전처럼 새 원판으로 바꾸고 앞의 회전은 버림)
+                elseif self.firstRot then
+                    self:notify("원판은 두 개까지만 돌릴 수 있어요 — 되돌리기(R)로 하나를 취소하세요")
+                    return false
+                else
+                    -- 첫 번째 회전을 판에 반영해 두고 두 번째 원판을 고름
+                    self.firstRot = { disc = self.selectedDiscId, steps = self.previewSteps }
+                    self.owners = self:rotatedOwners(self.owners, self.firstRot.disc, self.firstRot.steps)
+                end
+            end
             self.selectedDiscId = discId
             self.previewSteps   = 0
             self.visualAngle    = 0
             self.rawDragAngle   = 0
+            self.angleTo        = nil
             self:syncState()
         end
         return true
@@ -568,7 +736,7 @@ function Game.new(geo)
         local locked = self:getLockedDiscs(self.currentPlayer)
         for _ = 1, 7 do
             idx = ((idx - 1 + (dir or 1)) % 7) + 1
-            if not locked[idx] then self:selectDisc(idx); return end
+            if not locked[idx] and not (self.firstRot and self.firstRot.disc == idx) then self:selectDisc(idx); return end
         end
     end
 
@@ -630,8 +798,14 @@ function Game.new(geo)
         if self.previewSteps ~= 0 then
             self.previewSteps = 0
             self.rawDragAngle = 0
+        elseif self.firstRot then
+            self:undoFirstRot()                                   -- 첫 번째 회전을 다시 돌려 보는 상태로
+        elseif self.convCell then
+            self.owners[self.convCell] = self.currentPlayer       -- 바꾸려던 말을 되돌림
+            self.convCell = nil
+            self.selectedDiscId = nil
         else
-            self.pendingCell = nil
+            self.pendingCell = nil; self.pendingBroom = false
             self.selectedDiscId = nil
         end
         self:syncState()
@@ -641,17 +815,30 @@ function Game.new(geo)
     function self:commitTurn(bloomDisc)
         local rotated = self.selectedDiscId and self.previewSteps % 6 ~= 0
         local newOwners = self:getPreviewOwners()
+        local rots = {}                                       -- 이번 턴의 회전 (최대 2): { disc, steps }
+        if self.firstRot then rots[#rots + 1] = self.firstRot end
+        if rotated then rots[#rots + 1] = { disc = self.selectedDiscId, steps = self.previewSteps } end
+        local toolsUsed
+        if self:warehouseOpen() then
+            for _, k in ipairs(Rules.WH.ORDER) do
+                if self.tools[k] then toolsUsed = toolsUsed or {}; toolsUsed[k] = true end
+            end
+        end
         local snap = {}
         for k, v in pairs(newOwners) do snap[k] = v end
         local turns = self.rec.branch.turns
         turns[#turns+1] = {
             n = self.turnCount, player = self.currentPlayer, cell = self.pendingCell,
-            discId = rotated and self.selectedDiscId or nil,
-            steps = rotated and self.previewSteps or 0,
+            discId = rots[1] and rots[1].disc or nil,
+            steps = rots[1] and rots[1].steps or 0,
+            disc2 = rots[2] and rots[2].disc or nil, steps2 = rots[2] and rots[2].steps or nil,
+            conv = self.convCell, tools = toolsUsed,
             owners = snap, bloom = bloomDisc, broom = self.pendingBroom or nil,
             clock = self.clock and { red = self.clock.red, blue = self.clock.blue } or nil,
         }
-        if self.pendingBroom then self.brooms[self.currentPlayer] = 0 end
+        if toolsUsed then self.energy[self.currentPlayer] = self.energy[self.currentPlayer] - self:toolsCost() end
+        self.tools = { fork = false, hoe = false, broom = false }
+        self.firstRot, self.convCell = nil, nil
         self.pendingBroom = false
         self.owners = newOwners
         self.pendingCell = nil
@@ -674,7 +861,11 @@ function Game.new(geo)
         self.turnCount = self.turnCount + 1
         self.state = "idle"
         if self.turnCount > LAST_TURN then self:endStalemate(); return true end
-        self:grantBrooms()
+        if self.turnCount == LATE_TURN and self:isWarehouse() and not self.sandbox then
+            self.whAnim = { t = 0 }                           -- 창고 문이 열리는 연출
+            self:notify("창고가 열렸어요! 도구와 기력을 쓸 수 있어요")
+        end
+        self:grantEnergy()
         return true
     end
 
@@ -771,7 +962,8 @@ function Game.new(geo)
         if not self:introDone() then return end   -- 보드가 올라오는 중
         if self:pressPin(sx, sy, L) then return end
         local cellId = self.geo:pickCell(sx, sy, L)
-        if cellId and (self:canPlaceAt(cellId) or self:broomable(cellId) or cellId == self.pendingCell) and self.previewSteps % 6 == 0 then
+        if self:warehouseBusy() then return end
+        if cellId and (self:canPlaceAt(cellId) or self:broomable(cellId) or self:convable(cellId) or cellId == self.convCell or cellId == self.pendingCell) and self.previewSteps % 6 == 0 and not self.firstRot then
             self.press = { x = sx, y = sy, cellId = cellId }
             return
         end
@@ -879,6 +1071,10 @@ function Game.new(geo)
         self:tickTimer(dt)
         if self.cameo then self.cameo.t = self.cameo.t + dt; if self.cameo.t > 3.2 then self.cameo = nil end end
         if self.state == "gameover" then self.bloomT = self.bloomT + dt end
+        if self.whAnim then
+            self.whAnim.t = self.whAnim.t + dt
+            if self.whAnim.t > Config.warehouse.openTime then self.whAnim = nil end
+        end
         if (self.introT or 1) < 1 then self.introT = math.min(1, self.introT + dt / math.max(0.05, Config.intro.time)) end
 
         if not self.isDragging then
@@ -896,8 +1092,8 @@ function Game.new(geo)
             if not self.isDragging and not self.pinPress and mx and my and L then
                 self.hoveredDiscId = self.geo:pickDisc(mx, my, L)
                 local c = self.geo:pickCell(mx, my, L)
-                local okCell = c and (self:canPlaceAt(c) or self:broomable(c))
-                self.hoveredCellId = (okCell and self.previewSteps % 6 == 0) and c or nil
+                local okCell = c and (self:canPlaceAt(c) or self:broomable(c) or self:convable(c))
+                self.hoveredCellId = (okCell and self.previewSteps % 6 == 0 and not self.firstRot) and c or nil
             end
         else
             self.hoveredDiscId = nil; self.hoveredCellId = nil

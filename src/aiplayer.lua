@@ -6,6 +6,7 @@
 -- ============================================================================
 
 local AI = require("src.ai")
+local AIV = require("src.aivariants")
 
 local AP = {}
 local THINK_MIN, PLACE_WAIT, STEP_WAIT, CONFIRM_WAIT, PIN_WAIT = 0.6, 0.15, 0.28, 0.45, 0.6
@@ -21,6 +22,31 @@ function AP.new(game, geo)
     end
     reset()
     function self:reset() reset() end
+
+    -- 이식전·창고전: 인공지능이 생각할 때 넘기는 판 상태
+    function self:planSpec(level)
+        local g = game
+        local b = {}
+        for c = 1, #g.geo.cells do
+            local v = g.owners[c]
+            b[c] = (v == "red") and 1 or ((v == "blue") and 2 or ((v == "swept_red") and 3 or ((v == "swept_blue") and 4 or 0)))
+        end
+        return { rule = g:ruleId(), p = (self.side == "red") and 1 or 2, turn = g.turnCount, b = b, level = level,
+                 first = (g:firstOf() == "red") and 1 or 2,
+                 locks = { [1] = g:protectedDiscs("red"), [2] = g:protectedDiscs("blue") },
+                 energy = { [1] = g.energy.red, [2] = g.energy.blue }, tick = { [1] = g.etick.red, [2] = g.etick.blue } }
+    end
+
+    -- 돌릴 원판 하나를 꺼내 고르고 돌릴 칸 수를 정함
+    function self:nextRot()
+        local r = table.remove(self.rotQ, 1)
+        self.left, self.dir = 0, 1
+        if r then
+            game:selectDisc(r.disc)
+            local s = r.steps
+            if s <= 3 then self.left, self.dir = s, 1 else self.left, self.dir = 6 - s, -1 end   -- 가까운 쪽으로 돌림
+        end
+    end
 
     function self:update(dt)
         local g = game
@@ -40,7 +66,7 @@ function AP.new(game, geo)
         local persona = online and online.personas[self.side] or g.aiPersona
         if self.turn and self.turn ~= g.turnCount then reset() end     -- 다시하기·분기 등으로 판이 바뀜
         g.aiLock = true
-        if not g:introDone() or g.viewOwners then return end
+        if not g:introDone() or g.viewOwners or g:warehouseBusy() then return end
         self.t = self.t + dt
         local name = (kind == "remote") and (online.names[self.side] or "상대") or AI.name(level, persona)
         local josa = require("src.victory").josa(name)
@@ -73,9 +99,15 @@ function AP.new(game, geo)
                 self.phase, self.t = "pin", 0
                 return
             end
-            self.co = AI.think(self.geo, g.owners, self.side, g:getBlockedDisc("red"), g:getBlockedDisc("blue"), level, g:ruleId(),
-                { broomRed = g:hasBroom("red"), broomBlue = g:hasBroom("blue"), turn = g.turnCount,
-                  persona = style, oppCell = (function() local t = g:getTurns(); t = t[#t]; return t and t.cell end)() })
+            if kind ~= "remote" and g:ruleId() ~= "two" and g.turnCount >= 24 then       -- 이식전·창고전: 24턴부터 새 규칙 전용 생각
+                self.co = AIV.think(self.geo, self:planSpec(level))
+                self.isPlan = true
+            else
+                self.isPlan = false
+                self.co = AI.think(self.geo, g.owners, self.side, g:getBlockedDisc("red"), g:getBlockedDisc("blue"), level, g:ruleId(),
+                    { turn = g.turnCount,
+                      persona = style, oppCell = (function() local t = g:getTurns(); t = t[#t]; return t and t.cell end)() })
+            end
             self.phase, self.t = "think", 0
         end
 
@@ -107,17 +139,26 @@ function AP.new(game, geo)
                 self.phase, self.t = "place", 0
             end
         elseif self.phase == "place" and self.t >= PLACE_WAIT then
-            if self.mv.cell then g:togglePending(self.mv.cell) end      -- (판이 가득 차면 돌리기만, 빗자루면 상대 말 자리)
-            self.left, self.dir = 0, 1
-            if self.mv.disc then
-                g:selectDisc(self.mv.disc)
-                local s = self.mv.steps
-                if s <= 3 then self.left, self.dir = s, 1 else self.left, self.dir = 6 - s, -1 end   -- 가까운 쪽으로 돌림
+            local mv = self.mv
+            if self.isPlan then
+                for _, name in ipairs({ "fork", "hoe", "broom" }) do         -- 창고전: 도구를 먼저 켬
+                    if mv.tools and mv.tools[name] then g:toggleTool(name) end
+                end
+                if mv.conv then g:togglePending(mv.conv) end                 -- 이식전 25턴: 바꿀 내 말
+                self.rotQ = {}
+                for _, r in ipairs(mv.rots or {}) do self.rotQ[#self.rotQ + 1] = r end
+            else
+                self.rotQ = mv.disc and { { disc = mv.disc, steps = mv.steps } } or {}
             end
+            if mv.cell then g:togglePending(mv.cell) end      -- (판이 가득 차면 돌리기만, 창고전 빗자루면 상대 말 자리)
+            self.left, self.dir = 0, 1
+            self:nextRot()
             self.phase, self.t = "rotate", 0
         elseif self.phase == "rotate" then
             if self.left > 0 and self.t >= STEP_WAIT then
                 g:stepRotation(self.dir); self.left = self.left - 1; self.t = 0
+            elseif self.left == 0 and #self.rotQ > 0 and self.t >= STEP_WAIT then
+                self:nextRot(); self.t = 0
             elseif self.left == 0 and self.t >= CONFIRM_WAIT then
                 local wantBloom = (kind == "remote") and self.mv.bloom or (kind ~= "remote" and pin.visible and #pin.eligible > 0)
                 if wantBloom then self.phase, self.t = "pin", 0
