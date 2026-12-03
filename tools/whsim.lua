@@ -71,9 +71,13 @@ local function applyAct(b, act, p)
     return o
 end
 
+local LOCK2 = false   -- true: 두 번 돌렸을 때 두 번째로 돌린 원판만 보호
 local function touched(act)
     local t = {}
-    if act.rots then for _, r in ipairs(act.rots) do t[r.d] = true end end
+    if act.rots then
+        if LOCK2 then t[act.rots[#act.rots].d] = true
+        else for _, r in ipairs(act.rots) do t[r.d] = true end end
+    end
     return t
 end
 
@@ -230,6 +234,57 @@ local function canWinNext(b, q, stNext, cfg, oppLast, active)
     return won
 end
 
+
+-- ------------------------------------------------------------ 파이 규칙을 아는 정책 (마지막 pieW 턴)
+--   V(b) = 빨강 형세 - 파랑 형세. 후공(자리 선택권자)은 |V| 가 큰 판을, 선공은 |V| 가 작은 판을 만들려고 함.
+local function pieV(b) return I.eval(ctx, b, 1) - I.eval(ctx, b, 2) end
+local function movesAct(b, p, lp, lq)
+    local out = {}
+    for _, mv in ipairs(I.moves(ctx, b, p, lp, lq)) do
+        out[#out + 1] = { act = { cell = mv.cell, rots = mv.disc and { { t = "r", d = mv.disc, s = mv.steps } } or nil }, disc = mv.disc }
+    end
+    return out
+end
+local PIE_CHOOSER = 2
+local function pieMove(b, p, turn, lastRot)
+    local q = 3 - p
+    local cands = {}
+    for _, m in ipairs(movesAct(b, p, lastRot[p], lastRot[q])) do
+        local b1 = applyAct(b, m.act, p)
+        if fullDisc(b1, p) then return m.act end
+        if not fullDisc(b1, q) then
+            cands[#cands + 1] = { act = m.act, b = b1, disc = m.disc, own = I.eval(ctx, b1, p) + math.random() * 2 }
+        end
+    end
+    if #cands == 0 then return nil end
+    table.sort(cands, function(x, y) return x.own > y.own end)
+    local best, bestV
+    for i = 1, math.min(10, #cands) do
+        local c = cands[i]
+        local score
+        if turn >= 24 then
+            score = math.abs(pieV(c.b))
+        else
+            local lo, hi = math.huge, 0
+            for _, r in ipairs(movesAct(c.b, q, lastRot[q], c.disc)) do
+                local b2 = applyAct(c.b, r.act, q)
+                if fullDisc(b2, q) then c.lose = true; break end
+                local a = math.abs(pieV(b2))
+                if a < lo then lo = a end
+                if a > hi then hi = a end
+            end
+            if lo == math.huge then lo, hi = 0, 0 end
+            -- 후공(2)은 선공의 응수에서 |V| 가 작아지는 쪽(lo)을 기대, 선공(1)은 후공의 응수에서 |V| 가 커지는 쪽(hi)을 피함
+            score = (p == PIE_CHOOSER) and lo or hi
+        end
+        if p ~= PIE_CHOOSER then score = -score end
+        score = score + 0.02 * c.own
+        if c.lose then score = -1e12 end
+        if not bestV or score > bestV then best, bestV = c.act, score end
+    end
+    return best
+end
+
 -- ------------------------------------------------------------ 정책
 local function pickAction(b, p, turn, S, cfg, K)
     local q = 3 - p
@@ -300,6 +355,8 @@ end
 
 function SP.playGame(spec)
     math.randomseed(spec.seed or 1)
+    LOCK2 = spec.lock2 and true or false
+    PIE_CHOOSER = spec.pieChooser or 2
     AI.elfBudget = 0.3; AI.proBudget = 0.1
     local cfg = {
         start = spec.start or 25, every = spec.every or 1,
@@ -319,13 +376,25 @@ function SP.playGame(spec)
     local winner, ending, n, fullTurn = 0, "draw50", 0, nil
     local uses = { fork = 0, hoe = 0, scythe = 0, broom = 0, shovel = 0 }
     local winTool, lastTool = nil, nil
+    local swapped = false
     local lastRotSingle = { [1] = nil, [2] = nil }
     for turn = 1, 50 do
         local p = (turn % 2 == 1) and 1 or 2
         local q = 3 - p
+        if spec.pie and turn == 25 then
+            -- 파이 규칙: 판이 가득 찬 뒤 후공이 '빨강으로 25턴을 먼저 둘지 / 파랑으로 받을지' 고름 (자리 교환)
+            local a1 = pickAction(b, 1, 25, S, cfg, K)
+            if a1 then
+                local b1 = applyAct(b, a1, 1)
+                local v = fullDisc(b1, 1) and 1e9 or (I.eval(ctx, b1, 1) - I.eval(ctx, b1, 2))
+                if PIE_CHOOSER == 1 then swapped = v <= 0 else swapped = v > 0 end
+            end
+        end
         startTurn(S[p], turn, cfg)
         local act
-        if turn < 24 then
+        if spec.pieAware and turn >= 25 - (spec.pieW or 6) and turn <= 24 then
+            act = pieMove(b, p, turn, lastRotSingle)
+        elseif turn < 24 then
             if turn <= (spec.open or 0) then
                 local ms = I.moves(ctx, b, p, lastRotSingle[p], lastRotSingle[q])
                 local mv = ms[math.random(#ms)]
@@ -361,7 +430,8 @@ function SP.playGame(spec)
         end
     end
     return Json.encode({ a = spec.a, b = spec.b, seed = spec.seed, winner = winner, ending = ending, n = n, fullTurn = fullTurn or 0,
-        uses = uses, winTool = winTool, tag = spec.tag })
+        uses = uses, winTool = winTool, tag = spec.tag, pie = spec.pie and 1 or 0, swapped = swapped and 1 or 0,
+        seatWinner = (winner == 0) and 0 or (((winner == 1) ~= swapped) and 1 or 2) })
 end
 
 function SP.playJson(str)

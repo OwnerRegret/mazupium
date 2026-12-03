@@ -1,0 +1,34 @@
+{
+ "N0_현재규칙(도구없음)": {
+  "on": {},
+  "cap": 3
+ },
+ "N1_매턴두번(선택)_두번째원판만보호": {
+  "on": {
+   "hoe": true
+  },
+  "cost": {
+   "fork": 0,
+   "hoe": 0,
+   "scythe": 0,
+   "broom": 0,
+   "shovel": 0
+  },
+  "cap": 3,
+  "lock2": true
+ },
+ "N2_매턴두번(선택)_기존보호(둘다)": {
+  "on": {
+   "hoe": true
+  },
+  "cost": {
+   "fork": 0,
+   "hoe": 0,
+   "scythe": 0,
+   "broom": 0,
+   "shovel": 0
+  },
+  "cap": 3,
+  "lock2": false
+ }
+}

@@ -1,0 +1,144 @@
+{
+ "note": "모든 크기는 도트 px. 문짝 그림은 door_back.png 위의 (leafLX, leafY) / (leafRX, leafY) 에 겹침. 닫힘=0 … 활짝=5",
+ "tools": {
+  "fork": "tool_fork.png",
+  "hoe": "tool_hoe.png",
+  "broom": "tool_broom.png"
+ },
+ "energy": {
+  "full": "energy_full.png",
+  "empty": "energy_empty.png",
+  "glow": "energy_glow.png",
+  "pip": "cost_pip.png"
+ },
+ "question": "question.png",
+ "door": {
+  "size": [
+   64,
+   65
+  ],
+  "back": "door_back.png",
+  "frames": 6,
+  "leafLX": 4,
+  "leafRX": 32,
+  "leafY": 14,
+  "composed": [
+   "door_0.png",
+   "door_1.png",
+   "door_2.png",
+   "door_3.png",
+   "door_4.png",
+   "door_5.png"
+  ]
+ },
+ "sizes": {
+  "tool_fork.png": [
+   24,
+   32
+  ],
+  "tool_hoe.png": [
+   24,
+   32
+  ],
+  "tool_broom.png": [
+   24,
+   32
+  ],
+  "energy_full.png": [
+   16,
+   22
+  ],
+  "energy_empty.png": [
+   16,
+   22
+  ],
+  "energy_glow.png": [
+   28,
+   34
+  ],
+  "cost_pip.png": [
+   7,
+   10
+  ],
+  "question.png": [
+   14,
+   12
+  ],
+  "door_back.png": [
+   64,
+   65
+  ],
+  "door_leaf_l_0.png": [
+   28,
+   46
+  ],
+  "door_leaf_r_0.png": [
+   28,
+   46
+  ],
+  "door_0.png": [
+   64,
+   65
+  ],
+  "door_leaf_l_1.png": [
+   28,
+   46
+  ],
+  "door_leaf_r_1.png": [
+   28,
+   46
+  ],
+  "door_1.png": [
+   64,
+   65
+  ],
+  "door_leaf_l_2.png": [
+   28,
+   46
+  ],
+  "door_leaf_r_2.png": [
+   28,
+   46
+  ],
+  "door_2.png": [
+   64,
+   65
+  ],
+  "door_leaf_l_3.png": [
+   28,
+   46
+  ],
+  "door_leaf_r_3.png": [
+   28,
+   46
+  ],
+  "door_3.png": [
+   64,
+   65
+  ],
+  "door_leaf_l_4.png": [
+   28,
+   46
+  ],
+  "door_leaf_r_4.png": [
+   28,
+   46
+  ],
+  "door_4.png": [
+   64,
+   65
+  ],
+  "door_leaf_l_5.png": [
+   28,
+   46
+  ],
+  "door_leaf_r_5.png": [
+   28,
+   46
+  ],
+  "door_5.png": [
+   64,
+   65
+  ]
+ }
+}

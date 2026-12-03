@@ -1,0 +1,106 @@
+{
+ "R0_선공이고름_AI모름_두번째만": {
+  "on": {
+   "hoe": true
+  },
+  "cost": {
+   "fork": 0,
+   "hoe": 0,
+   "scythe": 0,
+   "broom": 0,
+   "shovel": 0
+  },
+  "cap": 3,
+  "lock2": true,
+  "pie": true,
+  "pieChooser": 1
+ },
+ "R6_선공이고름_AI인지_두번째만_W6": {
+  "on": {
+   "hoe": true
+  },
+  "cost": {
+   "fork": 0,
+   "hoe": 0,
+   "scythe": 0,
+   "broom": 0,
+   "shovel": 0
+  },
+  "cap": 3,
+  "lock2": true,
+  "pie": true,
+  "pieChooser": 1,
+  "pieAware": true,
+  "pieW": 6
+ },
+ "R12_선공이고름_AI인지_두번째만_W12": {
+  "on": {
+   "hoe": true
+  },
+  "cost": {
+   "fork": 0,
+   "hoe": 0,
+   "scythe": 0,
+   "broom": 0,
+   "shovel": 0
+  },
+  "cap": 3,
+  "lock2": true,
+  "pie": true,
+  "pieChooser": 1,
+  "pieAware": true,
+  "pieW": 12
+ },
+ "R0_선공이고름_AI모름_기존보호": {
+  "on": {
+   "hoe": true
+  },
+  "cost": {
+   "fork": 0,
+   "hoe": 0,
+   "scythe": 0,
+   "broom": 0,
+   "shovel": 0
+  },
+  "cap": 3,
+  "lock2": false,
+  "pie": true,
+  "pieChooser": 1
+ },
+ "R6_선공이고름_AI인지_기존보호_W6": {
+  "on": {
+   "hoe": true
+  },
+  "cost": {
+   "fork": 0,
+   "hoe": 0,
+   "scythe": 0,
+   "broom": 0,
+   "shovel": 0
+  },
+  "cap": 3,
+  "lock2": false,
+  "pie": true,
+  "pieChooser": 1,
+  "pieAware": true,
+  "pieW": 6
+ },
+ "R12_선공이고름_AI인지_기존보호_W12": {
+  "on": {
+   "hoe": true
+  },
+  "cost": {
+   "fork": 0,
+   "hoe": 0,
+   "scythe": 0,
+   "broom": 0,
+   "shovel": 0
+  },
+  "cap": 3,
+  "lock2": false,
+  "pie": true,
+  "pieChooser": 1,
+  "pieAware": true,
+  "pieW": 12
+ }
+}

@@ -1,0 +1,162 @@
+{
+ "타입01": {
+  "every": 1,
+  "cap": 3,
+  "cost": {
+   "fork": 2,
+   "hoe": 3,
+   "broom": 1
+  },
+  "simult": true
+ },
+ "타입02": {
+  "every": 1,
+  "cap": 4,
+  "cost": {
+   "fork": 2,
+   "hoe": 3,
+   "broom": 2
+  },
+  "simult": true
+ },
+ "타입03": {
+  "every": 1,
+  "cap": 3,
+  "cost": {
+   "fork": 2,
+   "hoe": 2,
+   "broom": 1
+  },
+  "simult": true
+ },
+ "타입04": {
+  "every": 1,
+  "cap": 3,
+  "cost": {
+   "fork": 2,
+   "hoe": 2,
+   "broom": 1
+  },
+  "simult": false
+ },
+ "타입05": {
+  "every": 2,
+  "cap": 3,
+  "cost": {
+   "fork": 2,
+   "hoe": 3,
+   "broom": 1
+  },
+  "simult": true
+ },
+ "타입06": {
+  "every": 2,
+  "cap": 3,
+  "cost": {
+   "fork": 2,
+   "hoe": 2,
+   "broom": 1
+  },
+  "simult": true
+ },
+ "타입07": {
+  "every": 2,
+  "cap": 3,
+  "cost": {
+   "fork": 1,
+   "hoe": 2,
+   "broom": 1
+  },
+  "simult": false
+ },
+ "타입08": {
+  "every": 2,
+  "cap": 2,
+  "cost": {
+   "fork": 1,
+   "hoe": 2,
+   "broom": 1
+  },
+  "simult": false
+ },
+ "타입09": {
+  "every": 2,
+  "cap": 4,
+  "cost": {
+   "fork": 2,
+   "hoe": 3,
+   "broom": 1
+  },
+  "simult": false
+ },
+ "타입10": {
+  "every": 1,
+  "cap": 2,
+  "cost": {
+   "fork": 1,
+   "hoe": 2,
+   "broom": 1
+  },
+  "simult": false
+ },
+ "타입11": {
+  "every": 1,
+  "cap": 4,
+  "cost": {
+   "fork": 2,
+   "hoe": 4,
+   "broom": 1
+  },
+  "simult": false
+ },
+ "타입12": {
+  "every": 1,
+  "cap": 3,
+  "cost": {
+   "fork": 1,
+   "hoe": 3,
+   "broom": 2
+  },
+  "simult": false
+ },
+ "타입13": {
+  "every": 2,
+  "cap": 3,
+  "cost": {
+   "fork": 1,
+   "hoe": 3,
+   "broom": 2
+  },
+  "simult": true
+ },
+ "타입14": {
+  "every": 1,
+  "cap": 4,
+  "cost": {
+   "fork": 2,
+   "hoe": 2,
+   "broom": 2
+  },
+  "simult": true
+ },
+ "타입15": {
+  "every": 2,
+  "cap": 4,
+  "cost": {
+   "fork": 2,
+   "hoe": 2,
+   "broom": 2
+  },
+  "simult": false
+ },
+ "타입16": {
+  "every": 1,
+  "cap": 2,
+  "cost": {
+   "fork": 2,
+   "hoe": 2,
+   "broom": 1
+  },
+  "simult": true
+ }
+}

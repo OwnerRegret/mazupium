@@ -1,0 +1,16 @@
+{
+ "T0_전통전(스위치없음)": {
+  "swap": false,
+  "aware": false
+ },
+ "T1_스위치전5턴_AI인지": {
+  "swap": true,
+  "aware": true,
+  "period": 5
+ },
+ "T2_스위치전5턴_AI모름": {
+  "swap": true,
+  "aware": false,
+  "period": 5
+ }
+}

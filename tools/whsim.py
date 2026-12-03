@@ -5,7 +5,9 @@
 import argparse, json, os, time, importlib, multiprocessing as mp, random
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 
-def worker_init():
+MODULE = 'whsim'
+
+def worker_init(module='whsim'):
     global L, SP
     lupa = None
     for name in ('lupa.luajit21', 'lupa.luajit20'):
@@ -14,13 +16,14 @@ def worker_init():
     if lupa is None: import lupa
     os.chdir(ROOT)
     L = lupa.LuaRuntime(unpack_returned_tuples=True)
+    L.execute('MODULE = "%s"' % module)
     L.execute(r'''
 unpack = unpack or table.unpack
 package.path = "./?.lua;./tools/?.lua;" .. package.path
 math.atan2 = math.atan2 or function(y, x) return math.atan(y, x) end
 package.loaded["src.records"] = { data = { settings = {} }, save = function() end, branchFrom = function() return { turns = {} } end }
 love = { timer = { getTime = function() return os.clock() end } }
-SP = require("whsim")
+SP = require(MODULE)
 ''')
     SP = L.eval('SP')
 
@@ -38,6 +41,7 @@ def main():
     ap.add_argument('--a', default='decent'); ap.add_argument('--b', default='decent')
     ap.add_argument('--open', type=int, default=4)
     ap.add_argument('--out', required=True)
+    ap.add_argument('--module', default='whsim')
     a = ap.parse_args()
     cfgs = json.load(open(a.config, encoding='utf8'))
     out = os.path.join(ROOT, a.out); os.makedirs(out, exist_ok=True)
@@ -59,7 +63,7 @@ def main():
     random.Random(1).shuffle(specs)
     print(f'할 일 {len(specs)}판', flush=True)
     t0 = time.time(); n = 0
-    with mp.Pool(a.procs, initializer=worker_init) as pool, open(gpath, 'a', encoding='utf8') as f:
+    with mp.Pool(a.procs, initializer=worker_init, initargs=(a.module,)) as pool, open(gpath, 'a', encoding='utf8') as f:
         for g in pool.imap_unordered(run_one, specs, chunksize=2):
             f.write(json.dumps(g, ensure_ascii=False) + '\n'); f.flush(); n += 1
             if n % 20 == 0 or n == len(specs): print(f'{n}/{len(specs)} {time.time()-t0:.0f}초', flush=True)

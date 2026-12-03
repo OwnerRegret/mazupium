@@ -1,0 +1,82 @@
+{
+ "기준(타입5)": {
+  "every": 2,
+  "cap": 3,
+  "cost": {
+   "fork": 2,
+   "hoe": 3,
+   "broom": 1
+  },
+  "simult": true
+ },
+ "쇠스랑1": {
+  "every": 2,
+  "cap": 3,
+  "cost": {
+   "fork": 1,
+   "hoe": 3,
+   "broom": 1
+  },
+  "simult": true
+ },
+ "총기력4": {
+  "every": 2,
+  "cap": 4,
+  "cost": {
+   "fork": 2,
+   "hoe": 3,
+   "broom": 1
+  },
+  "simult": true
+ },
+ "호미4(총4)": {
+  "every": 2,
+  "cap": 4,
+  "cost": {
+   "fork": 2,
+   "hoe": 4,
+   "broom": 1
+  },
+  "simult": true
+ },
+ "동시X": {
+  "every": 2,
+  "cap": 3,
+  "cost": {
+   "fork": 2,
+   "hoe": 3,
+   "broom": 1
+  },
+  "simult": false
+ },
+ "3턴충전": {
+  "every": 3,
+  "cap": 3,
+  "cost": {
+   "fork": 2,
+   "hoe": 3,
+   "broom": 1
+  },
+  "simult": true
+ },
+ "타입13": {
+  "every": 2,
+  "cap": 3,
+  "cost": {
+   "fork": 1,
+   "hoe": 3,
+   "broom": 2
+  },
+  "simult": true
+ },
+ "쇠스랑제거": {
+  "every": 2,
+  "cap": 3,
+  "cost": {
+   "fork": 99,
+   "hoe": 3,
+   "broom": 1
+  },
+  "simult": true
+ }
+}

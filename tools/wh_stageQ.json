@@ -1,0 +1,70 @@
+{
+ "Q1_파이+AI인지_두번째만_W6": {
+  "on": {
+   "hoe": true
+  },
+  "cost": {
+   "fork": 0,
+   "hoe": 0,
+   "scythe": 0,
+   "broom": 0,
+   "shovel": 0
+  },
+  "cap": 3,
+  "lock2": true,
+  "pie": true,
+  "pieAware": true,
+  "pieW": 6
+ },
+ "Q2_파이+AI인지_기존보호_W6": {
+  "on": {
+   "hoe": true
+  },
+  "cost": {
+   "fork": 0,
+   "hoe": 0,
+   "scythe": 0,
+   "broom": 0,
+   "shovel": 0
+  },
+  "cap": 3,
+  "lock2": false,
+  "pie": true,
+  "pieAware": true,
+  "pieW": 6
+ },
+ "Q1_파이+AI인지_두번째만_W12": {
+  "on": {
+   "hoe": true
+  },
+  "cost": {
+   "fork": 0,
+   "hoe": 0,
+   "scythe": 0,
+   "broom": 0,
+   "shovel": 0
+  },
+  "cap": 3,
+  "lock2": true,
+  "pie": true,
+  "pieAware": true,
+  "pieW": 12
+ },
+ "Q2_파이+AI인지_기존보호_W12": {
+  "on": {
+   "hoe": true
+  },
+  "cost": {
+   "fork": 0,
+   "hoe": 0,
+   "scythe": 0,
+   "broom": 0,
+   "shovel": 0
+  },
+  "cap": 3,
+  "lock2": false,
+  "pie": true,
+  "pieAware": true,
+  "pieW": 12
+ }
+}

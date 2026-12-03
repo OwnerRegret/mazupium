@@ -1,0 +1,22 @@
+{
+ "W1_변환의무_26턴부터두번_두번째만": {
+  "conv": true,
+  "lock2": true,
+  "dblFrom": 26
+ },
+ "W1_변환의무_26턴부터두번_기존보호": {
+  "conv": true,
+  "lock2": false,
+  "dblFrom": 26
+ },
+ "W0_변환없음_26턴부터두번_두번째만": {
+  "conv": false,
+  "lock2": true,
+  "dblFrom": 26
+ },
+ "W0_변환없음_26턴부터두번_기존보호": {
+  "conv": false,
+  "lock2": false,
+  "dblFrom": 26
+ }
+}

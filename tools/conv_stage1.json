@@ -1,0 +1,18 @@
+{
+ "V0_변환없음_두번째만보호": {
+  "conv": false,
+  "lock2": true
+ },
+ "V1_변환의무_두번째만보호": {
+  "conv": true,
+  "lock2": true
+ },
+ "V2_변환없음_기존보호": {
+  "conv": false,
+  "lock2": false
+ },
+ "V3_변환의무_기존보호": {
+  "conv": true,
+  "lock2": false
+ }
+}

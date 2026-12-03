@@ -1,0 +1,42 @@
+{
+ "X27_변환없음_27턴부터두번_두번째만": {
+  "conv": false,
+  "lock2": true,
+  "dblFrom": 27
+ },
+ "X27_변환없음_27턴부터두번_기존보호": {
+  "conv": false,
+  "lock2": false,
+  "dblFrom": 27
+ },
+ "X27_변환의무_27턴부터두번_두번째만": {
+  "conv": true,
+  "lock2": true,
+  "dblFrom": 27
+ },
+ "X27_변환의무_27턴부터두번_기존보호": {
+  "conv": true,
+  "lock2": false,
+  "dblFrom": 27
+ },
+ "X29_변환없음_29턴부터두번_두번째만": {
+  "conv": false,
+  "lock2": true,
+  "dblFrom": 29
+ },
+ "X29_변환없음_29턴부터두번_기존보호": {
+  "conv": false,
+  "lock2": false,
+  "dblFrom": 29
+ },
+ "X29_변환의무_29턴부터두번_두번째만": {
+  "conv": true,
+  "lock2": true,
+  "dblFrom": 29
+ },
+ "X29_변환의무_29턴부터두번_기존보호": {
+  "conv": true,
+  "lock2": false,
+  "dblFrom": 29
+ }
+}

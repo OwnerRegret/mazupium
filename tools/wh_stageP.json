@@ -1,0 +1,32 @@
+{
+ "P1_파이_두번째원판만보호": {
+  "on": {
+   "hoe": true
+  },
+  "cost": {
+   "fork": 0,
+   "hoe": 0,
+   "scythe": 0,
+   "broom": 0,
+   "shovel": 0
+  },
+  "cap": 3,
+  "lock2": true,
+  "pie": true
+ },
+ "P2_파이_기존보호(둘다)": {
+  "on": {
+   "hoe": true
+  },
+  "cost": {
+   "fork": 0,
+   "hoe": 0,
+   "scythe": 0,
+   "broom": 0,
+   "shovel": 0
+  },
+  "cap": 3,
+  "lock2": false,
+  "pie": true
+ }
+}
